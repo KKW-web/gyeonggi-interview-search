@@ -293,6 +293,27 @@ if (typeof document !== "undefined") {
   const storageKey = "interview-search.saved.v1";
   const importedDataKey = "interview-search.imported.v1";
   let canForgetImport = false;
+  let importDatabase;
+
+  function localIndex(action, raw) {
+    if (!importDatabase) {
+      importDatabase = new Promise((resolve,reject) => {
+        const open = indexedDB.open("interview-search",1);
+        open.onupgradeneeded = () => open.result.createObjectStore("datasets");
+        open.onsuccess = () => resolve(open.result);
+        open.onerror = () => reject(open.error);
+      }).catch(error => { importDatabase = undefined; throw error; });
+    }
+    return importDatabase.then(db => new Promise((resolve,reject) => {
+      const transaction = db.transaction("datasets",action === "get" ? "readonly" : "readwrite");
+      const datasets = transaction.objectStore("datasets");
+      const request = action === "get" ? datasets.get("current")
+        : action === "put" ? datasets.put(raw,"current") : datasets.delete("current");
+      transaction.oncomplete = () => resolve(request.result);
+      transaction.onabort = () => reject(transaction.error);
+      transaction.onerror = () => reject(transaction.error);
+    }));
+  }
 
   function savedRecordKey(record) {
     return JSON.stringify([record.id, record.year, record.page, record.university,
@@ -593,16 +614,20 @@ if (typeof document !== "undefined") {
   byId("prev").addEventListener("click",() => changePage(-1));
   byId("next").addEventListener("click",() => changePage(1));
   byId("import").addEventListener("click",() => file.click());
-  byId("forget").addEventListener("click",() => {
-    ++importRevision;
+  byId("forget").addEventListener("click",async () => {
+    const revision = ++importRevision;
+    try { await localIndex("delete"); } catch {}
+    if (revision !== importRevision) return;
     canForgetImport = false;
     for (const record of data.records) savedKeys.delete(savedRecordKey(record));
     try {
       localStorage.removeItem(importedDataKey);
       localStorage.setItem(storageKey,JSON.stringify([...savedKeys]));
     } catch {}
-    if (window.interviewData) loadData(window.interviewData);
-    else {
+    if (window.interviewData) {
+      loadData(window.interviewData);
+      if (window.interviewData.catalogVersion && location.protocol !== "file:") loadCatalog(window.interviewData.catalogVersion);
+    } else {
       loadData({records:[]});
       loadStatus = "불러온 자료를 지웠습니다.";
       render();
@@ -634,16 +659,23 @@ if (typeof document !== "undefined") {
       const raw = JSON.parse(await selected.text());
       if (revision !== importRevision) return;
       loadData(raw);
-      if (!window.interviewData || window.interviewData.demo) {
+      canForgetImport = true;
+      let cached = false;
+      try {
+        await localIndex("put",raw);
+        if (revision !== importRevision) return;
+        try { localStorage.removeItem(importedDataKey); } catch {}
+        cached = true;
+      } catch {
+        if (revision !== importRevision) return;
         try {
           localStorage.setItem(importedDataKey,JSON.stringify(raw));
-          canForgetImport = true;
-          loadStatus = "자료를 불러왔습니다. 같은 브라우저에서 다시 열면 이 자료를 사용합니다.";
-        } catch {
-          loadStatus = "자료를 불러왔습니다. 브라우저에 저장할 수 없어 다시 열 때 파일을 선택해야 합니다.";
-        }
-        render();
+          cached = true;
+        } catch {}
       }
+      loadStatus = cached ? "자료를 불러왔습니다. 같은 브라우저에서 다시 열면 이 자료를 사용합니다."
+        : "자료를 불러왔습니다. 브라우저에 저장할 수 없어 다시 열 때 파일을 선택해야 합니다.";
+      render();
     }
     catch (error) {
       if (revision !== importRevision) return;
@@ -653,6 +685,7 @@ if (typeof document !== "undefined") {
   });
 
   async function loadCatalog(version) {
+    const revision = importRevision;
     try {
       const fetchJson = async path => {
         const response = await fetch(path);
@@ -669,23 +702,22 @@ if (typeof document !== "undefined") {
       const records = [];
       for (let index=0; index<manifest.parts.length; index+=4) {
         const batch = await Promise.all(manifest.parts.slice(index,index+4).map(name => fetchJson(root + name)));
-        if (importRevision) return;
+        if (revision !== importRevision) return;
         for (const part of batch) {
           if (!Array.isArray(part)) throw new Error("문항 자료 형식 오류");
           records.push(...part);
         }
       }
       if (records.length !== manifest.recordCount) throw new Error("자료 건수 불일치");
-      if (!importRevision) loadData({...manifest,records},true);
+      if (revision === importRevision) loadData({...manifest,records},true);
     } catch {
-      if (importRevision) return;
+      if (revision !== importRevision) return;
       loadStatus = "전체 검색 자료를 불러오지 못해 먼저 확인한 후기를 표시합니다. 새로고침하면 다시 시도합니다.";
       render();
     }
   }
 
   function restoreImportedData() {
-    if (window.interviewData && !window.interviewData.demo) return false;
     try {
       const cached = localStorage.getItem(importedDataKey);
       if (!cached) return false;
@@ -697,7 +729,16 @@ if (typeof document !== "undefined") {
   }
 
   render();
-  if (restoreImportedData()) {
+  const legacyRestored = restoreImportedData();
+  const restoreRevision = importRevision;
+  localIndex("get").then(raw => {
+    if (!raw || restoreRevision !== importRevision) return;
+    ++importRevision;
+    loadData(raw);
+    canForgetImport = true;
+    render();
+  }).catch(() => {});
+  if (legacyRestored) {
     // Use the manually imported dataset for this browser.
   } else if (window.interviewData) {
     try {
