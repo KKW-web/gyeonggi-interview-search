@@ -92,6 +92,7 @@ h3{font-size:1.15rem;line-height:1.35;margin:7px 0 1px;letter-spacing:-.03em;ove
 .contents-count{font-size:.88rem;font-weight:500;color:var(--muted);margin-left:.55rem}
 .contents-links{display:flex;flex-wrap:wrap;gap:7px;padding:5px 0 9px}
 .contents-links button{font-size:.88rem;overflow-wrap:anywhere;text-align:left}
+.question-page{color:var(--muted);margin-left:.4rem;white-space:nowrap}
 </style>
   
 </head>
@@ -215,7 +216,12 @@ function parseData(data) {
     const shortUniversity = university.replace(/대학교/gu, "대");
     const fields = [year, `${year}학년도`, university, shortUniversity, ...aliases, department, track].map(normalize);
     const questionFields = questions.map(normalize);
-    return {id, year, page:record.page, university, department, track, source, questions, fields, questionFields};
+    const casePage = Number.isInteger(record.casePage) && record.casePage <= record.page && record.casePage > 0 ? record.casePage : record.page;
+    const questionPages = Array.isArray(record.questionPages) && record.questionPages.length === questions.length &&
+      record.questionPages.every(page => Number.isInteger(page) && page >= casePage)
+      ? record.questionPages : null;
+    return {id, year, page:record.page, casePage, university, department, track, source, questions,
+      fields, questionFields, questionPages, ocr:record.ocr === true};
   });
   return {
     records: records.sort((a,b) => b.year - a.year || a.page - b.page),
@@ -259,7 +265,10 @@ function uniqueValues(records, field) {
 
 function formatRecord(record) {
   const title = [`${record.year}학년도`,record.university,record.department,record.track].filter(Boolean).join(" · ");
-  return [title, ...record.questions.map((question,index) => `${index + 1}. ${question}`),
+  return [title, ...record.questions.map((question,index) => {
+    const page = record.questionPages?.[index];
+    return `${index + 1}. ${question}${page && page !== record.page ? ` (PDF ${page}쪽)` : ""}`;
+  }),
     `출처  ${record.source}${record.kind === "demo" ? "" : ` · PDF ${record.page}쪽`}${record.kind === "summary" ? " · 질문 요지" : ""}`].join("\n");
 }
 
@@ -392,13 +401,18 @@ if (typeof document !== "undefined") {
       if (terms.some(alternatives => alternatives.some(term => record.questionFields[index].includes(term)))) {
         line.dataset.match = "true";
       }
+      const sourcePage = record.questionPages?.[index];
+      if (sourcePage && sourcePage !== record.page) {
+        line.append(element("small","question-page",` PDF ${sourcePage.toLocaleString("ko-KR")}쪽`));
+      }
       questions.append(line);
     });
     const actions = element("div","card-actions");
     const copyButton = button("outline copy","문항 복사",async () => {
       copyButton.textContent = await copy(formatRecord(record)) ? "복사 완료" : "복사 실패";
     });
-    const sourceLabel = record.kind === "demo" ? record.source : `${record.source} · PDF ${record.page.toLocaleString("ko-KR")}쪽`;
+    const sourceLabel = record.kind === "demo" ? record.source :
+      `${record.source} · PDF ${record.page.toLocaleString("ko-KR")}쪽${record.ocr ? " · OCR" : ""}`;
     actions.append(element("span","card-source",sourceLabel),copyButton);
     card.append(head,questions,actions);
     return card;
@@ -520,7 +534,9 @@ if (typeof document !== "undefined") {
 
   contents.addEventListener("toggle",renderContents);
 
-  function loadData(raw) {
+  function loadData(raw,preserveSearch = false) {
+    const lastFilters = preserveSearch ? filters() : null;
+    const lastQuery = preserveSearch ? query.value : "";
     const parsed = parseData(raw);
     parsed.records.forEach(record => { record.kind = parsed.kind; });
     data = parsed;
@@ -529,11 +545,17 @@ if (typeof document !== "undefined") {
     renderContents();
     activeSource = raw;
     saved = new Set(data.records.filter(record => savedKeys.has(savedRecordKey(record))).map(record => record.id));
-    query.value = "";
+    query.value = lastQuery;
     for (const field of fields) byId(field).value = "";
     page = 0;
     loadStatus = "";
     refreshFilters();
+    if (lastFilters) {
+      for (const field of fields) {
+        byId(field).value = lastFilters[field];
+        refreshFilters();
+      }
+    }
     updateSavedCount();
     render();
   }
@@ -630,6 +652,38 @@ if (typeof document !== "undefined") {
     }
   });
 
+  async function loadCatalog(version) {
+    try {
+      const fetchJson = async path => {
+        const response = await fetch(path);
+        if (!response.ok) throw new Error("자료 불러오기 실패");
+        return response.json();
+      };
+      if (!/^[a-z0-9-]+$/.test(version)) throw new Error("자료 버전 오류");
+      const root = `./catalog/${version}/`;
+      const manifest = await fetchJson(root + "manifest.json");
+      if (!Array.isArray(manifest.parts) || !manifest.parts.length ||
+          manifest.parts.some((name,index) => name !== `part-${index+1}.json`)) {
+        throw new Error("자료 목록 오류");
+      }
+      const records = [];
+      for (let index=0; index<manifest.parts.length; index+=4) {
+        const batch = await Promise.all(manifest.parts.slice(index,index+4).map(name => fetchJson(root + name)));
+        if (importRevision) return;
+        for (const part of batch) {
+          if (!Array.isArray(part)) throw new Error("문항 자료 형식 오류");
+          records.push(...part);
+        }
+      }
+      if (records.length !== manifest.recordCount) throw new Error("자료 건수 불일치");
+      if (!importRevision) loadData({...manifest,records},true);
+    } catch {
+      if (importRevision) return;
+      loadStatus = "전체 검색 자료를 불러오지 못해 먼저 확인한 후기를 표시합니다. 새로고침하면 다시 시도합니다.";
+      render();
+    }
+  }
+
   function restoreImportedData() {
     if (window.interviewData && !window.interviewData.demo) return false;
     try {
@@ -646,8 +700,10 @@ if (typeof document !== "undefined") {
   if (restoreImportedData()) {
     // Use the manually imported dataset for this browser.
   } else if (window.interviewData) {
-    try { loadData(window.interviewData); }
-    catch (error) { loadStatus = error.message; render(); }
+    try {
+      loadData(window.interviewData);
+      if (window.interviewData.catalogVersion && location.protocol !== "file:") loadCatalog(window.interviewData.catalogVersion);
+    } catch (error) { loadStatus = error.message; render(); }
   } else if (location.protocol !== "file:") {
     fetch("./data.json").then(response => {
       if (!response.ok) throw new Error("자료 없음");
