@@ -1,0 +1,526 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#133b37">
+  <meta name="description" content="경기도교육청 대입 면접후기 자료집 문항 검색">
+  <title>대입 면접 문항 검색</title>
+  <style>:root{color-scheme:light;--paper:#f5f7f4;--white:#fff;--ink:#172c29;--muted:#526662;--forest:#133b37;--accent:#176454;--line:#d5dfda;--soft:#eaf2ed;--highlight:#edf4c0}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;color:var(--ink);background:var(--paper);font:1rem/1.55 "Pretendard","Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;word-break:keep-all}
+a{color:var(--accent);text-underline-offset:.2em}
+button,input,select{font:inherit;color:inherit}
+button,select{cursor:pointer}
+button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #39a783;outline-offset:3px}
+.wrap,.header-inner{width:min(1060px,calc(100% - 40px));margin-inline:auto}
+.site-header{background:var(--white);border-bottom:1px solid var(--line)}
+.header-inner{min-height:72px;display:flex;align-items:center;justify-content:space-between;gap:18px}
+.brand{font-weight:780;color:var(--ink);text-decoration:none;display:flex;align-items:center;gap:10px}
+.brand-icon{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:var(--forest);color:white;font-size:.94rem}
+nav{display:flex;align-items:center;gap:4px}
+nav button,.text-button{border:0;background:transparent;border-radius:8px;padding:9px 12px;color:var(--muted);font-weight:700}
+nav button[aria-pressed=true]{color:var(--accent);background:var(--soft)}
+.small-count{margin-inline-start:3px;font-variant-numeric:tabular-nums}
+.intro{background:var(--forest);color:var(--white);padding:47px 0 68px}
+.intro-label{color:#c6e6d4;font-size:.93rem;font-weight:700}
+h1{font-size:clamp(2rem,5.5vw,3.55rem);line-height:1.15;letter-spacing:-.06em;margin:8px 0 12px}
+.intro p{margin:0;color:#e1ede7}
+.search-panel{margin-top:-35px;background:var(--white);border:1px solid var(--line);padding:20px 22px;border-radius:18px;box-shadow:0 8px 28px #132d2311;position:relative}
+.search-line{display:flex;align-items:center;gap:12px;border:1px solid #b9ccc2;border-radius:12px;padding:5px 5px 5px 16px}
+.search-line:focus-within{border-color:var(--accent)}
+.magnifier{width:14px;height:14px;border:2px solid var(--accent);border-radius:50%;position:relative;flex:none;margin-right:3px}
+.magnifier::after{content:"";width:7px;height:2px;background:var(--accent);position:absolute;left:9px;top:10px;transform:rotate(45deg)}
+.search-line input{min-width:0;flex:1;border:none;background:transparent;padding:10px 3px}
+.search-line input:focus-visible{outline:none}
+.primary,.outline{border-radius:8px;font-weight:740;padding:8px 13px}
+.primary{background:var(--accent);border:1px solid var(--accent);color:white;min-width:72px}
+.outline{border:1px solid var(--line);background:var(--white);color:var(--accent)}
+.outline:disabled{cursor:default;opacity:.48}
+.primary:hover{background:var(--forest)}
+.outline:hover:not(:disabled),.text-button:hover{background:var(--soft)}
+.filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;align-items:end;gap:12px;margin-top:16px}
+.filters label{font-size:.88rem;font-weight:700}
+select{appearance:none;border:1px solid var(--line);border-radius:8px;background:linear-gradient(45deg,transparent 50%,var(--accent) 50%) right 13px center/5px 5px no-repeat,linear-gradient(135deg,var(--accent) 50%,transparent 50%) right 8px center/5px 5px no-repeat,var(--white);width:100%;padding:8px 24px 8px 9px;margin-top:4px;font-weight:520;text-overflow:ellipsis}
+.work-area{padding:28px 0 44px}
+.section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+h2{font-size:1.5rem;letter-spacing:-.035em;margin:0}
+#result-count{margin:2px 0 0;font-size:.92rem;color:var(--muted)}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.notice{background:var(--soft);border:1px solid var(--line);color:#214b41;border-radius:10px;padding:11px 14px;margin:0 0 14px;font-size:.94rem}
+.coverage{margin:-5px 0 14px;color:var(--muted);font-size:.88rem}
+.save{flex:none}
+.question-list li[data-match=true]{background:#edf4c0}
+.results{display:grid;gap:12px}
+.card{background:var(--white);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.card-meta{display:flex;gap:7px 10px;align-items:center;flex-wrap:wrap;color:var(--muted);font-size:.92rem}
+.tag{color:var(--accent);background:var(--soft);border-radius:6px;padding:2px 8px;font-weight:750;font-size:.86rem}
+h3{font-size:1.15rem;line-height:1.35;margin:7px 0 1px;letter-spacing:-.03em;overflow-wrap:anywhere}
+.question-list{margin:13px 0 10px;padding-inline-start:1.45em}
+.question-list li{padding:4px 0;overflow-wrap:anywhere}
+.question-list li::marker{color:var(--accent);font-variant-numeric:tabular-nums;font-weight:730}
+.question-list li[data-match=true]{font-weight:710}
+.card-actions{font-size:.88rem;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid var(--line);padding-top:9px}
+.card-source{color:var(--muted);overflow-wrap:anywhere}
+.copy{padding:5px 9px}
+.save[aria-pressed=true]{border-color:var(--accent);background:var(--soft)}
+.empty{text-align:center;border:1px dashed #b7c9be;border-radius:13px;color:var(--muted);padding:35px 18px;margin:0}
+.pagination{display:flex;justify-content:center;align-items:center;gap:12px;margin-top:20px}
+.footer{font-size:.88rem;color:var(--muted);border-top:1px solid var(--line);padding:17px 0 25px;display:flex;flex-wrap:wrap;gap:8px 18px}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+@media(max-width:650px){
+  .wrap,.header-inner{width:calc(100% - 28px)}
+  .header-inner{min-height:63px;gap:8px;font-size:.87rem}
+  .brand{gap:6px}
+  .brand-icon{width:28px;height:28px}
+  nav button{padding:7px 6px}
+  .intro{padding-top:35px}
+  .search-panel{padding:12px}
+  .filters{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 9px;margin-top:9px}
+  .reset{grid-column:1/-1;justify-self:end;padding:3px 7px}
+  .card{padding:14px}
+}
+</style>
+  
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="./" class="brand" aria-label="대입 면접 문항 검색 홈"><span class="brand-icon" aria-hidden="true">문</span> 대입 면접 문항 검색</a>
+      <nav aria-label="주요 메뉴">
+        <button id="show-search" type="button" aria-pressed="true">문항 검색</button>
+        <button id="show-saved" type="button" aria-pressed="false">담은 문항 <span id="saved-count" class="small-count">0</span></button>
+      </nav>
+    </div>
+  </header>
+  <main>
+    <section class="intro">
+      <div class="wrap">
+        <div class="intro-label">경기도교육청 면접후기 자료집</div>
+        <h1>대입 면접 문항 검색</h1>
+        <p>지원 대학과 모집단위를 골라 2025·2026학년도 면접 질문을 찾아보세요.</p>
+      </div>
+    </section>
+    <section id="search-panel" class="search-panel wrap" aria-label="문항 검색 조건">
+      <form id="search-form" role="search">
+        <label for="query" class="sr-only">대학·모집단위·전형·질문 검색</label>
+        <div class="search-line">
+          <span class="magnifier" aria-hidden="true"></span>
+          <input type="search" id="query" placeholder="대학, 모집단위, 전형, 질문 키워드" autocomplete="off">
+          <button class="primary" type="submit">검색</button>
+        </div>
+        <div class="filters">
+          <label>학년도<select id="year"><option value="">전체 학년도</option></select></label>
+          <label>대학<select id="university"><option value="">전체 대학</option></select></label>
+          <label>모집단위<select id="department"><option value="">전체 모집단위</option></select></label>
+          <label>전형<select id="track"><option value="">전체 전형</option></select></label>
+          <button type="reset" class="text-button reset">초기화</button>
+        </div>
+      </form>
+    </section>
+    <section class="work-area wrap" aria-labelledby="results-title">
+      <div class="section-head">
+        <div><h2 id="results-title">검색 결과</h2><p id="result-count" role="status" aria-live="polite"></p></div>
+        <div class="actions">
+          <button type="button" id="import" class="outline">자료 불러오기</button>
+          <button type="button" id="export" class="outline" hidden>검색 자료 저장</button>
+          <input type="file" id="file" accept=".json,application/json" hidden>
+          <button type="button" id="copy-all" class="outline" hidden>담은 문항 복사</button>
+        </div>
+      </div>
+      <p id="notice" class="notice" role="status">자료를 불러오는 중입니다.</p>
+      <p id="coverage" class="coverage" hidden></p>
+      <div id="results" class="results"></div>
+      <div class="pagination" id="pagination" hidden>
+        <button type="button" id="prev" class="outline">이전</button>
+        <span id="page-label"></span>
+        <button type="button" id="next" class="outline">다음</button>
+      </div>
+      <p id="feedback" class="sr-only" role="status" aria-live="polite"></p>
+    </section>
+  </main>
+  <footer class="wrap footer">
+    <span>학생이 작성한 면접 후기를 바탕으로 한 문항입니다.</span>
+    <a href="https://more.goe.go.kr/jinhak/" target="_blank" rel="noopener">경기진학정보센터</a>
+    <a href="https://kkw-web.github.io/YS-Interview/" target="_blank" rel="noopener">YS-Interview</a>
+  </footer>
+<script>window.interviewData={"demo":true,"notice":"검색 체험용 예시 질문입니다. 실제 면접후기는 자료 불러오기에서 문항 JSON을 선택하면 검색할 수 있습니다. 선택한 파일은 브라우저에서만 읽습니다.","records":[{"id":"demo-ai","year":2026,"university":"예시대학교","department":"인공지능학과","track":"학생부종합(예시)","page":1,"source":"검색 체험용 예시","questions":["인공지능 탐구에서 어떤 기준으로 데이터를 골랐나요?","결과를 해석하면서 발견한 한계는 무엇인가요?"]},{"id":"demo-physics","year":2025,"university":"예시대학교","department":"물리학과","track":"학생부종합(예시)","page":2,"source":"검색 체험용 예시","questions":["물리 실험에서 오차를 줄이기 위해 어떤 조건을 바꾸었나요?"]},{"id":"demo-literature","year":2026,"university":"샘플대학교","department":"국어국문학과","track":"서류기반면접(예시)","page":3,"source":"검색 체험용 예시","questions":["수업에서 읽은 작품을 한 편 골라 같은 장면을 다르게 해석할 수 있는 이유를 설명해 보세요."]}]};</script><script>"use strict";
+
+const PAGE_SIZE = 16;
+const universityAliases = new Map([
+  ["한국외국어대학교", "한국외대 외대"],
+  ["서울과학기술대학교", "서울과기대 과기대"],
+  ["서울시립대학교", "서울시립대 시립대"],
+  ["서울대학교", "서울대 SNU"],
+  ["한국과학기술원", "KAIST 카이스트"],
+  ["포항공과대학교", "포스텍 POSTECH"],
+]);
+const termAliases = new Map([
+  ["ai", "인공지능"], ["인공지능", "ai"],
+  ["학생부", "생기부"], ["생기부", "학생부"],
+]);
+
+function normalize(value) {
+  return String(value ?? "").normalize("NFKC").toLocaleLowerCase("ko")
+    .replace(/[^\p{L}\p{N}]/gu, "");
+}
+
+function getQuery(value) {
+  const terms = value.trim().split(/\s+/u).map(normalize).filter(Boolean);
+  return [...new Set(terms)].map(term => [term, termAliases.get(term)].filter(Boolean));
+}
+
+function parseData(data) {
+  if (!data || !Array.isArray(data.records)) throw new Error("문항 목록이 있는 JSON 파일을 골라 주세요.");
+  const ids = new Set();
+  const records = data.records.map((record, i) => {
+    if (!record || ![2025, 2026].includes(Number(record.year)) ||
+        !Number.isInteger(record.page) || record.page < 1 ||
+        !Array.isArray(record.questions) || record.questions.length === 0 ||
+        record.questions.some(question => typeof question !== "string" || !question.trim())) {
+      throw new Error(`${i + 1}번째 사례의 학년도, 원본 쪽수 또는 문항을 확인해 주세요.`);
+    }
+    const year = Number(record.year);
+    const id = String(record.id ?? `${year}-${record.page}-${i}`);
+    if (ids.has(id)) throw new Error("같은 식별자를 가진 사례가 두 번 들어 있습니다.");
+    ids.add(id);
+    const university = String(record.university ?? "").trim();
+    const department = String(record.department ?? "").trim();
+    const track = String(record.track ?? "").trim();
+    const source = String(record.source || `${year}학년도 면접후기 자료집`);
+    const questions = record.questions.map(question => question.trim());
+    const baseUniversity = university.replace(/\s*\([^)]*\)\s*$/u, "");
+    const aliases = (universityAliases.get(baseUniversity) ?? "").split(/\s+/u);
+    const shortUniversity = university.replace(/대학교/gu, "대");
+    const fields = [year, `${year}학년도`, university, shortUniversity, ...aliases, department, track].map(normalize);
+    const questionFields = questions.map(normalize);
+    return {id, year, page:record.page, university, department, track, source, questions, fields, questionFields};
+  });
+  return {
+    records: records.sort((a,b) => b.year - a.year || a.page - b.page),
+    notice: typeof data.notice === "string" ? data.notice : "",
+    coverage: [2025, 2026].flatMap(year => {
+      const span = data.coverage?.[year];
+      return Number.isInteger(span?.checkedPages) && Number.isInteger(span.totalPages)
+        && span.checkedPages >= 0 && span.totalPages >= span.checkedPages && span.totalPages > 0
+        ? [{year, ...span}] : [];
+    }),
+    demo: data.demo === true,
+  };
+}
+
+function rankMatches(record, terms) {
+  let score = 0;
+  for (const alternatives of terms) {
+    const metadata = record.fields.some(field => alternatives.some(term => field.includes(term)));
+    const question = record.questionFields.some(field => alternatives.some(term => field.includes(term)));
+    if (!metadata && !question) return -1;
+    score += Number(metadata) * 3 + Number(question);
+  }
+  return score;
+}
+
+function selectRecords(records, filters, terms) {
+  const matches = [];
+  for (const record of records) {
+    if (Object.entries(filters).some(([field,value]) => value && String(record[field]) !== value)) continue;
+    const score = rankMatches(record, terms);
+    if (score >= 0) matches.push({record,score});
+  }
+  if (terms.length) matches.sort((a,b) => b.score - a.score);
+  return matches.map(match => match.record);
+}
+
+function uniqueValues(records, field) {
+  const values = new Set(records.map(record => String(record[field])).filter(Boolean));
+  return [...values].sort(field === "year" ? (a,b) => Number(b) - Number(a) : (a,b) => a.localeCompare(b,"ko"));
+}
+
+function formatRecord(record) {
+  const title = [`${record.year}학년도`,record.university,record.department,record.track].filter(Boolean).join(" · ");
+  return [title, ...record.questions.map((question,index) => `${index + 1}. ${question}`),
+    `출처  ${record.source}${record.demo ? "" : ` · PDF ${record.page}쪽`}`].join("\n");
+}
+
+if (typeof module !== "undefined") module.exports = {normalize,getQuery,parseData,selectRecords,uniqueValues,formatRecord};
+
+if (typeof document !== "undefined") {
+  const byId = id => document.getElementById(id);
+  const results = byId("results");
+  const form = byId("search-form");
+  const query = byId("query");
+  const file = byId("file");
+  const notice = byId("notice");
+  const fields = ["year","university","department","track"];
+  const labels = ["전체 학년도","전체 대학","전체 모집단위","전체 전형"];
+  let data = {records:[], coverage:[]};
+  let activeSource;
+  let importRevision = 0;
+  let saved = new Set();
+  let page = 0;
+  let showSaved = false;
+  let loadStatus = "자료를 불러오는 중입니다.";
+  const storageKey = "interview-search.saved.v1";
+
+  function savedRecordKey(record) {
+    return JSON.stringify([record.id, record.year, record.page, record.university,
+      record.department, record.track, record.source, record.questions[0]]);
+  }
+
+  function readSaved() {
+    try {
+      const value = JSON.parse(localStorage.getItem(storageKey));
+      return new Set(Array.isArray(value) ? value.filter(key => typeof key === "string") : []);
+    } catch {
+      return new Set();
+    }
+  }
+
+  let savedKeys = readSaved();
+
+  function element(name, className, value) {
+    const node = document.createElement(name);
+    if (className) node.className = className;
+    if (value !== undefined) node.textContent = value;
+    return node;
+  }
+
+  function filters() {
+    return Object.fromEntries(fields.map(field => [field,byId(field).value]));
+  }
+
+  function refreshFilters() {
+    let options = data.records;
+    fields.forEach((field,index) => {
+      const input = byId(field);
+      const selected = input.value;
+      const values = uniqueValues(options,field);
+      input.replaceChildren(new Option(labels[index],""), ...values.map(value =>
+        new Option(field === "year" ? `${value}학년도` : value,value)));
+      input.value = values.includes(selected) ? selected : "";
+      if (input.value) options = options.filter(record => String(record[field]) === input.value);
+    });
+  }
+
+  async function copy(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      byId("feedback").textContent = "복사했습니다.";
+      return true;
+    } catch {
+      const textarea = element("textarea","sr-only");
+      const previous = document.activeElement;
+      textarea.value = text;
+      document.body.append(textarea);
+      textarea.select();
+      let copied = false;
+      try { copied = document.execCommand("copy"); } catch {}
+      textarea.remove();
+      previous?.focus();
+      byId("feedback").textContent = copied ? "복사했습니다." : "클립보드에 복사할 수 없습니다.";
+      return copied;
+    }
+  }
+
+  function button(className,label,action) {
+    const control = element("button",className,label);
+    control.type = "button";
+    control.addEventListener("click",action);
+    return control;
+  }
+
+  function makeCard(record,terms) {
+    const card = element("article","card");
+    const head = element("div","card-head");
+    const heading = element("div");
+    const metadata = element("div","card-meta");
+    metadata.append(element("span","tag",`${record.year}학년도`));
+    if (record.university) metadata.append(element("span","",record.university));
+    const subheading = [record.department,record.track].filter(Boolean).join(" · ");
+    heading.append(metadata,element("h3","",subheading || "면접 후기"));
+    const save = button("outline save", saved.has(record.id) ? "담았어요" : "담기", () => {
+      const key = savedRecordKey(record);
+      if (saved.has(record.id)) {
+        saved.delete(record.id);
+        savedKeys.delete(key);
+      } else {
+        saved.add(record.id);
+        savedKeys.add(key);
+      }
+      try { localStorage.setItem(storageKey, JSON.stringify([...savedKeys])); } catch {}
+      if (showSaved) {
+        render();
+        byId("show-saved").focus?.();
+      }
+      else updateSave();
+      updateSavedCount();
+    });
+    function updateSave() {
+      const active = saved.has(record.id);
+      save.textContent = active ? "담았어요" : "담기";
+      save.setAttribute("aria-pressed",String(active));
+      save.setAttribute("aria-label",active ? "이 사례 담기 취소" : "이 사례의 문항 담기");
+    }
+    updateSave();
+    head.append(heading,save);
+    const questions = element("ol","question-list");
+    record.questions.forEach((question,index) => {
+      const line = element("li","",question);
+      if (terms.some(alternatives => alternatives.some(term => record.questionFields[index].includes(term)))) {
+        line.dataset.match = "true";
+      }
+      questions.append(line);
+    });
+    const actions = element("div","card-actions");
+    const copyButton = button("outline copy","문항 복사",async () => {
+      copyButton.textContent = await copy(formatRecord(record)) ? "복사 완료" : "복사 실패";
+    });
+    const sourceLabel = record.demo ? record.source : `${record.source} · PDF ${record.page.toLocaleString("ko-KR")}쪽`;
+    actions.append(element("span","card-source",sourceLabel),copyButton);
+    card.append(head,questions,actions);
+    return card;
+  }
+
+  function updateSavedCount() {
+    byId("saved-count").textContent = String(saved.size);
+  }
+
+  function render() {
+    const terms = showSaved ? [] : getQuery(query.value);
+    const matches = showSaved ? data.records.filter(record => saved.has(record.id))
+      : selectRecords(data.records,filters(),terms);
+    const count = matches.reduce((total,record) => total + record.questions.length,0);
+    const pageCount = Math.max(1,Math.ceil(matches.length / PAGE_SIZE));
+    page = Math.min(page,pageCount - 1);
+    byId("results-title").textContent = showSaved ? "담은 문항" : "검색 결과";
+    byId("result-count").textContent = `후기 ${matches.length.toLocaleString("ko-KR")}건 · 문항 ${count.toLocaleString("ko-KR")}개`;
+    byId("search-panel").hidden = showSaved;
+    byId("show-search").setAttribute("aria-pressed",String(!showSaved));
+    byId("show-saved").setAttribute("aria-pressed",String(showSaved));
+    byId("copy-all").hidden = !showSaved || !matches.length;
+    byId("import").hidden = showSaved;
+    byId("export").hidden = showSaved || !data.records.length || data.demo;
+    const message = loadStatus || data.notice;
+    notice.hidden = !message || showSaved;
+    notice.textContent = message;
+    const coverage = byId("coverage");
+    coverage.hidden = showSaved || !data.coverage.length;
+    coverage.textContent = data.coverage.map(({year, checkedPages, totalPages}) =>
+      `${year}학년도 PDF ${totalPages.toLocaleString("ko-KR")}쪽 중 ${checkedPages.toLocaleString("ko-KR")}쪽 수록`).join(" · ");
+    const visible = matches.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+    results.replaceChildren(...visible.map(record => makeCard(record,terms)));
+    if (!visible.length) {
+      const empty = showSaved ? "검색 결과에서 연습할 문항이 있는 사례를 담아 보세요."
+        : data.records.length ? "검색 결과가 없습니다. 검색어를 줄이거나 필터를 바꿔 보세요."
+          : "검색 데이터가 필요합니다. 자료 불러오기에서 문항 JSON을 선택하세요.";
+      results.append(element("p","empty",empty));
+    }
+    byId("pagination").hidden = pageCount < 2;
+    byId("page-label").textContent = `${page + 1} / ${pageCount}`;
+    byId("prev").disabled = page === 0;
+    byId("next").disabled = page + 1 >= pageCount;
+  }
+
+  function loadData(raw) {
+    const parsed = parseData(raw);
+    parsed.records.forEach(record => { record.demo = parsed.demo; });
+    data = parsed;
+    activeSource = raw;
+    saved = new Set(data.records.filter(record => savedKeys.has(savedRecordKey(record))).map(record => record.id));
+    query.value = "";
+    for (const field of fields) byId(field).value = "";
+    page = 0;
+    loadStatus = "";
+    refreshFilters();
+    updateSavedCount();
+    render();
+  }
+
+  function changePage(offset) {
+    page += offset;
+    render();
+    byId("results-title").scrollIntoView({block:"start"});
+  }
+
+  form.addEventListener("submit",event => {
+    event.preventDefault();
+    clearTimeout(inputDelay);
+    page = 0;
+    render();
+  });
+  let inputDelay;
+  query.addEventListener("input",event => {
+    if (event.isComposing) return;
+    clearTimeout(inputDelay);
+    inputDelay = setTimeout(() => { page = 0; render(); },130);
+  });
+  form.addEventListener("reset",() => {
+    clearTimeout(inputDelay);
+    setTimeout(() => { page = 0; refreshFilters(); render(); },0);
+  });
+  fields.forEach((field,index) => byId(field).addEventListener("change",() => {
+    for (const child of fields.slice(index + 1)) byId(child).value = "";
+    page = 0;
+    refreshFilters();
+    render();
+  }));
+  byId("show-search").addEventListener("click",() => { showSaved = false; page = 0; render(); });
+  byId("show-saved").addEventListener("click",() => { showSaved = true; page = 0; render(); });
+  byId("prev").addEventListener("click",() => changePage(-1));
+  byId("next").addEventListener("click",() => changePage(1));
+  byId("import").addEventListener("click",() => file.click());
+  byId("export").addEventListener("click",() => {
+    if (!activeSource || data.demo || !data.records.length) return;
+    const url = URL.createObjectURL(new Blob([JSON.stringify(activeSource,null,2)],{type:"application/json"}));
+    const download = element("a");
+    download.href = url;
+    download.download = "interview-questions.json";
+    download.click();
+    setTimeout(() => URL.revokeObjectURL(url),1000);
+  });
+  byId("copy-all").addEventListener("click",async () => {
+    const text = data.records.filter(record => saved.has(record.id)).map(formatRecord).join("\n\n");
+    if (text) {
+      const control = byId("copy-all");
+      control.textContent = await copy(text) ? "복사 완료" : "복사 실패";
+      setTimeout(() => { control.textContent = "담은 문항 복사"; },2000);
+    }
+  });
+  file.addEventListener("change",async () => {
+    const selected = file.files[0];
+    if (!selected) return;
+    file.value = "";
+    const revision = ++importRevision;
+    try {
+      const raw = JSON.parse(await selected.text());
+      if (revision === importRevision) loadData(raw);
+    }
+    catch (error) {
+      if (revision !== importRevision) return;
+      loadStatus = `자료를 불러오지 못했습니다. ${error.message}`;
+      render();
+    }
+  });
+
+  render();
+  if (window.interviewData) {
+    try { loadData(window.interviewData); }
+    catch (error) { loadStatus = error.message; render(); }
+  } else if (location.protocol !== "file:") {
+    fetch("./data.json").then(response => {
+      if (!response.ok) throw new Error("자료 없음");
+      return response.json();
+    }).then(raw => { if (!importRevision) loadData(raw); }).catch(() => {
+      if (importRevision) return;
+      loadStatus = "등록된 데이터가 없습니다. 문항 JSON을 불러와 검색할 수 있습니다.";
+      render();
+    });
+  } else {
+    loadStatus = "자료 불러오기에서 문항 JSON을 선택해 주세요.";
+    render();
+  }
+}
+</script></body>
+</html>
