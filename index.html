@@ -125,6 +125,7 @@ h3{font-size:1.15rem;line-height:1.35;margin:7px 0 1px;letter-spacing:-.03em;ove
         <div><h2 id="results-title">검색 결과</h2><p id="result-count" role="status" aria-live="polite"></p></div>
         <div class="actions">
           <button type="button" id="import" class="outline">자료 불러오기</button>
+          <button type="button" id="forget" class="outline" hidden>불러온 자료 지우기</button>
           <button type="button" id="export" class="outline" hidden>검색 자료 저장</button>
           <input type="file" id="file" accept=".json,application/json" hidden>
           <button type="button" id="copy-all" class="outline" hidden>담은 문항 복사</button>
@@ -142,11 +143,11 @@ h3{font-size:1.15rem;line-height:1.35;margin:7px 0 1px;letter-spacing:-.03em;ove
     </section>
   </main>
   <footer class="wrap footer">
-    <span>학생이 작성한 면접 후기를 바탕으로 한 문항입니다.</span>
+    <span id="source-note">학생이 작성한 면접 후기를 바탕으로 한 문항입니다.</span>
     <a href="https://more.goe.go.kr/jinhak/" target="_blank" rel="noopener">경기진학정보센터</a>
     <a href="https://kkw-web.github.io/YS-Interview/" target="_blank" rel="noopener">YS-Interview</a>
   </footer>
-<script>window.interviewData={"demo":true,"notice":"검색 체험용 예시 질문입니다. 실제 면접후기는 자료 불러오기에서 문항 JSON을 선택하면 검색할 수 있습니다. 선택한 파일은 브라우저에서만 읽습니다.","records":[{"id":"demo-ai","year":2026,"university":"예시대학교","department":"인공지능학과","track":"학생부종합(예시)","page":1,"source":"검색 체험용 예시","questions":["인공지능 탐구에서 어떤 기준으로 데이터를 골랐나요?","결과를 해석하면서 발견한 한계는 무엇인가요?"]},{"id":"demo-physics","year":2025,"university":"예시대학교","department":"물리학과","track":"학생부종합(예시)","page":2,"source":"검색 체험용 예시","questions":["물리 실험에서 오차를 줄이기 위해 어떤 조건을 바꾸었나요?"]},{"id":"demo-literature","year":2026,"university":"샘플대학교","department":"국어국문학과","track":"서류기반면접(예시)","page":3,"source":"검색 체험용 예시","questions":["수업에서 읽은 작품을 한 편 골라 같은 장면을 다르게 해석할 수 있는 이유를 설명해 보세요."]}]};</script><script>"use strict";
+<script>window.interviewData={"demo":true,"notice":"현재 예시 자료가 열려 있습니다. 실제 대학·학과 검색은 ‘자료 불러오기’에서 문항 JSON을 선택하면 시작됩니다. 불러온 자료는 이 브라우저에 저장됩니다.","records":[{"id":"demo-ai","year":2026,"university":"예시대학교","department":"인공지능학과","track":"학생부종합(예시)","page":1,"source":"검색 체험용 예시","questions":["인공지능 탐구에서 사용한 자료를 고른 기준은 무엇인가요?"]},{"id":"demo-physics","year":2025,"university":"예시대학교","department":"물리학과","track":"학생부종합(예시)","page":2,"source":"검색 체험용 예시","questions":["물리 실험에서 오차를 줄이기 위해 무엇을 바꾸었나요?"]}]};</script><script>"use strict";
 
 const PAGE_SIZE = 16;
 const universityAliases = new Map([
@@ -160,6 +161,7 @@ const universityAliases = new Map([
 const termAliases = new Map([
   ["ai", "인공지능"], ["인공지능", "ai"],
   ["학생부", "생기부"], ["생기부", "학생부"],
+  ["지원동기", "지원이유"], ["지원이유", "지원동기"],
 ]);
 
 function normalize(value) {
@@ -207,7 +209,7 @@ function parseData(data) {
         && span.checkedPages >= 0 && span.totalPages >= span.checkedPages && span.totalPages > 0
         ? [{year, ...span}] : [];
     }),
-    demo: data.demo === true,
+    kind: data.kind === "summary" ? "summary" : data.demo === true ? "demo" : "transcription",
   };
 }
 
@@ -241,7 +243,7 @@ function uniqueValues(records, field) {
 function formatRecord(record) {
   const title = [`${record.year}학년도`,record.university,record.department,record.track].filter(Boolean).join(" · ");
   return [title, ...record.questions.map((question,index) => `${index + 1}. ${question}`),
-    `출처  ${record.source}${record.demo ? "" : ` · PDF ${record.page}쪽`}`].join("\n");
+    `출처  ${record.source}${record.kind === "demo" ? "" : ` · PDF ${record.page}쪽`}${record.kind === "summary" ? " · 질문 요지" : ""}`].join("\n");
 }
 
 if (typeof module !== "undefined") module.exports = {normalize,getQuery,parseData,selectRecords,uniqueValues,formatRecord};
@@ -263,6 +265,8 @@ if (typeof document !== "undefined") {
   let showSaved = false;
   let loadStatus = "자료를 불러오는 중입니다.";
   const storageKey = "interview-search.saved.v1";
+  const importedDataKey = "interview-search.imported.v1";
+  let canForgetImport = false;
 
   function savedRecordKey(record) {
     return JSON.stringify([record.id, record.year, record.page, record.university,
@@ -377,7 +381,7 @@ if (typeof document !== "undefined") {
     const copyButton = button("outline copy","문항 복사",async () => {
       copyButton.textContent = await copy(formatRecord(record)) ? "복사 완료" : "복사 실패";
     });
-    const sourceLabel = record.demo ? record.source : `${record.source} · PDF ${record.page.toLocaleString("ko-KR")}쪽`;
+    const sourceLabel = record.kind === "demo" ? record.source : `${record.source} · PDF ${record.page.toLocaleString("ko-KR")}쪽`;
     actions.append(element("span","card-source",sourceLabel),copyButton);
     card.append(head,questions,actions);
     return card;
@@ -395,13 +399,18 @@ if (typeof document !== "undefined") {
     const pageCount = Math.max(1,Math.ceil(matches.length / PAGE_SIZE));
     page = Math.min(page,pageCount - 1);
     byId("results-title").textContent = showSaved ? "담은 문항" : "검색 결과";
-    byId("result-count").textContent = `후기 ${matches.length.toLocaleString("ko-KR")}건 · 문항 ${count.toLocaleString("ko-KR")}개`;
+    const countLabel = data.kind === "summary" ? "질문 요지" : "문항";
+    byId("result-count").textContent = `후기 ${matches.length.toLocaleString("ko-KR")}건 · ${countLabel} ${count.toLocaleString("ko-KR")}개`;
     byId("search-panel").hidden = showSaved;
     byId("show-search").setAttribute("aria-pressed",String(!showSaved));
     byId("show-saved").setAttribute("aria-pressed",String(showSaved));
     byId("copy-all").hidden = !showSaved || !matches.length;
     byId("import").hidden = showSaved;
-    byId("export").hidden = showSaved || !data.records.length || data.demo;
+    byId("forget").hidden = showSaved || !canForgetImport;
+    byId("export").hidden = showSaved || !data.records.length || data.kind === "demo";
+    byId("source-note").textContent = data.kind === "summary"
+      ? "공개 검색 결과는 경기도교육청 면접후기에 수록된 질문의 요지입니다."
+      : "학생이 작성한 면접 후기를 바탕으로 한 문항입니다.";
     const message = loadStatus || data.notice;
     notice.hidden = !message || showSaved;
     notice.textContent = message;
@@ -413,7 +422,7 @@ if (typeof document !== "undefined") {
     results.replaceChildren(...visible.map(record => makeCard(record,terms)));
     if (!visible.length) {
       const empty = showSaved ? "검색 결과에서 연습할 문항이 있는 사례를 담아 보세요."
-        : data.records.length ? "검색 결과가 없습니다. 검색어를 줄이거나 필터를 바꿔 보세요."
+        : data.records.length ? "현재 수록 범위에서 일치하는 사례가 없습니다. 검색어를 줄이거나 필터를 초기화해 보세요."
           : "검색 데이터가 필요합니다. 자료 불러오기에서 문항 JSON을 선택하세요.";
       results.append(element("p","empty",empty));
     }
@@ -425,7 +434,7 @@ if (typeof document !== "undefined") {
 
   function loadData(raw) {
     const parsed = parseData(raw);
-    parsed.records.forEach(record => { record.demo = parsed.demo; });
+    parsed.records.forEach(record => { record.kind = parsed.kind; });
     data = parsed;
     activeSource = raw;
     saved = new Set(data.records.filter(record => savedKeys.has(savedRecordKey(record))).map(record => record.id));
@@ -471,8 +480,23 @@ if (typeof document !== "undefined") {
   byId("prev").addEventListener("click",() => changePage(-1));
   byId("next").addEventListener("click",() => changePage(1));
   byId("import").addEventListener("click",() => file.click());
+  byId("forget").addEventListener("click",() => {
+    ++importRevision;
+    canForgetImport = false;
+    for (const record of data.records) savedKeys.delete(savedRecordKey(record));
+    try {
+      localStorage.removeItem(importedDataKey);
+      localStorage.setItem(storageKey,JSON.stringify([...savedKeys]));
+    } catch {}
+    if (window.interviewData) loadData(window.interviewData);
+    else {
+      loadData({records:[]});
+      loadStatus = "불러온 자료를 지웠습니다.";
+      render();
+    }
+  });
   byId("export").addEventListener("click",() => {
-    if (!activeSource || data.demo || !data.records.length) return;
+    if (!activeSource || data.kind === "demo" || !data.records.length) return;
     const url = URL.createObjectURL(new Blob([JSON.stringify(activeSource,null,2)],{type:"application/json"}));
     const download = element("a");
     download.href = url;
@@ -495,7 +519,18 @@ if (typeof document !== "undefined") {
     const revision = ++importRevision;
     try {
       const raw = JSON.parse(await selected.text());
-      if (revision === importRevision) loadData(raw);
+      if (revision !== importRevision) return;
+      loadData(raw);
+      if (!window.interviewData || window.interviewData.demo) {
+        try {
+          localStorage.setItem(importedDataKey,JSON.stringify(raw));
+          canForgetImport = true;
+          loadStatus = "자료를 불러왔습니다. 같은 브라우저에서 다시 열면 이 자료를 사용합니다.";
+        } catch {
+          loadStatus = "자료를 불러왔습니다. 브라우저에 저장할 수 없어 다시 열 때 파일을 선택해야 합니다.";
+        }
+        render();
+      }
     }
     catch (error) {
       if (revision !== importRevision) return;
@@ -504,8 +539,22 @@ if (typeof document !== "undefined") {
     }
   });
 
+  function restoreImportedData() {
+    if (window.interviewData && !window.interviewData.demo) return false;
+    try {
+      const cached = localStorage.getItem(importedDataKey);
+      if (!cached) return false;
+      loadData(JSON.parse(cached));
+      canForgetImport = true;
+      render();
+      return true;
+    } catch { return false; }
+  }
+
   render();
-  if (window.interviewData) {
+  if (restoreImportedData()) {
+    // Use the manually imported dataset for this browser.
+  } else if (window.interviewData) {
     try { loadData(window.interviewData); }
     catch (error) { loadStatus = error.message; render(); }
   } else if (location.protocol !== "file:") {
