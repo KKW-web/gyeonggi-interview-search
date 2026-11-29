@@ -82,6 +82,16 @@ h3{font-size:1.15rem;line-height:1.35;margin:7px 0 1px;letter-spacing:-.03em;ove
   .reset{grid-column:1/-1;justify-self:end;padding:3px 7px}
   .card{padding:14px}
 }
+
+.contents-wrap{margin-top:16px}
+#contents{background:var(--white);border:1px solid var(--line);border-radius:12px;padding:9px 15px}
+#contents summary{cursor:pointer;color:var(--accent);font-weight:750;padding:5px 2px}
+.contents-note{margin:5px 0 10px;color:var(--muted);font-size:.92rem}
+#contents-tree details{border-top:1px solid var(--line);padding:4px 0}
+#contents-tree details details{margin-left:.85rem}
+.contents-count{font-size:.88rem;font-weight:500;color:var(--muted);margin-left:.55rem}
+.contents-links{display:flex;flex-wrap:wrap;gap:7px;padding:5px 0 9px}
+.contents-links button{font-size:.88rem;overflow-wrap:anywhere;text-align:left}
 </style>
   
 </head>
@@ -119,6 +129,13 @@ h3{font-size:1.15rem;line-height:1.35;margin:7px 0 1px;letter-spacing:-.03em;ove
           <button type="reset" class="text-button reset">초기화</button>
         </div>
       </form>
+    </section>
+    <section class="wrap contents-wrap" aria-labelledby="contents-title">
+      <details id="contents">
+        <summary id="contents-title">학년도·대학별 목차</summary>
+        <p id="contents-note" class="contents-note"></p>
+        <div id="contents-tree"></div>
+      </details>
     </section>
     <section class="work-area wrap" aria-labelledby="results-title">
       <div class="section-head">
@@ -402,6 +419,7 @@ if (typeof document !== "undefined") {
     const countLabel = data.kind === "summary" ? "질문 요지" : "문항";
     byId("result-count").textContent = `후기 ${matches.length.toLocaleString("ko-KR")}건 · ${countLabel} ${count.toLocaleString("ko-KR")}개`;
     byId("search-panel").hidden = showSaved;
+    contents.parentElement.hidden = showSaved;
     byId("show-search").setAttribute("aria-pressed",String(!showSaved));
     byId("show-saved").setAttribute("aria-pressed",String(showSaved));
     byId("copy-all").hidden = !showSaved || !matches.length;
@@ -432,10 +450,83 @@ if (typeof document !== "undefined") {
     byId("next").disabled = page + 1 >= pageCount;
   }
 
+  const contents = byId("contents");
+  const contentsTree = byId("contents-tree");
+  let contentsBuilt = false;
+
+  function jumpToCases(year, university = "", department = "") {
+    showSaved = false;
+    page = 0;
+    clearTimeout(inputDelay);
+    query.value = "";
+    byId("year").value = String(year);
+    byId("university").value = "";
+    byId("department").value = "";
+    byId("track").value = "";
+    refreshFilters();
+    byId("university").value = university;
+    refreshFilters();
+    byId("department").value = department;
+    refreshFilters();
+    contents.open = false;
+    render();
+    const title = byId("results-title");
+    title.setAttribute("tabindex", "-1");
+    title.focus?.();
+    title.scrollIntoView({block:"start"});
+  }
+
+  function contentsSection(label, entries, populate) {
+    const section = element("details");
+    const caption = element("summary","",label);
+    caption.append(element("span","contents-count",`${entries.length.toLocaleString("ko-KR")}건`));
+    section.append(caption);
+    section.addEventListener("toggle", () => {
+      if (!section.open || section.children.length > 1) return;
+      section.append(populate());
+    });
+    return section;
+  }
+
+  function renderContents() {
+    if (!contents.open || contentsBuilt) return;
+    contentsBuilt = true;
+    const note = data.kind === "demo" ? "예시 목차입니다. 자료를 불러오면 실제 대학과 모집단위가 표시됩니다."
+      : data.records.length ? "대학이나 모집단위를 선택하면 해당 후기만 표시합니다."
+      : "자료 불러오기에서 면접후기 JSON을 선택해 주세요.";
+    byId("contents-note").textContent = note;
+    for (const year of uniqueValues(data.records,"year")) {
+      const records = data.records.filter(record => String(record.year) === year);
+      contentsTree.append(contentsSection(`${year}학년도`,records,() => {
+        const universityList = element("div");
+        const allUniversities = element("div","contents-links");
+        allUniversities.append(button("outline","이 학년도 전체",() => jumpToCases(year)));
+        universityList.append(allUniversities);
+        for (const university of uniqueValues(records,"university")) {
+          const universityRecords = records.filter(record => record.university === university);
+          universityList.append(contentsSection(university,universityRecords,() => {
+            const links = element("div","contents-links");
+            links.append(button("outline","이 대학 전체",() => jumpToCases(year,university)));
+            for (const department of uniqueValues(universityRecords,"department")) {
+              links.append(button("outline",department,() => jumpToCases(year,university,department)));
+            }
+            return links;
+          }));
+        }
+        return universityList;
+      }));
+    }
+  }
+
+  contents.addEventListener("toggle",renderContents);
+
   function loadData(raw) {
     const parsed = parseData(raw);
     parsed.records.forEach(record => { record.kind = parsed.kind; });
     data = parsed;
+    contentsBuilt = false;
+    contentsTree.replaceChildren();
+    renderContents();
     activeSource = raw;
     saved = new Set(data.records.filter(record => savedKeys.has(savedRecordKey(record))).map(record => record.id));
     query.value = "";
