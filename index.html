@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="interview-build" content="2025-2026-public-drive-v3">
+  <meta name="interview-build" content="2025-2026-public-drive-v4">
   <meta name="theme-color" content="#112748">
   <meta name="description" content="경기도교육청 대입 면접후기 자료집 문항 검색">
   <title>대입 면접후기 검색 · 2025–2026</title>
@@ -160,6 +160,12 @@ body{font-family:"Pretendard Variable","Pretendard","Malgun Gothic",system-ui,sa
 #pdf-prompt p{margin:0 0 8px}
 .pdf-heading{border-bottom:1px solid var(--line);margin-bottom:9px}
 @media(max-width:650px){.wrap,.header-inner{width:calc(100% - 28px)}.intro{padding:27px 0 46px}.intro p{font-size:.95rem;margin-top:7px}.intro-label{margin-bottom:6px}.search-panel{margin-top:-24px;padding:13px}.filters{margin-top:8px}.search-scope{margin-top:7px}.card{padding:14px}.case-primary{justify-content:flex-start}.section-head{align-items:flex-start}.section-head .actions{justify-content:flex-end}.search-line input{min-width:0}.browse-tools{gap:6px}.browse-tools details{padding:7px;font-size:.85rem}.browse-tools:has(details[open]){grid-template-columns:1fr}.work-area{padding-top:13px}}
+
+#review-layout{display:grid;grid-template-columns:minmax(250px,2fr) minmax(0,3fr);align-items:start;border-top:1px solid var(--line)}
+#quick-review{max-height:68dvh;padding:12px 18px 18px;overflow:auto}
+#quick-title{margin:0 0 5px;font-size:1rem}
+#pdf-page-view{max-height:68dvh;border-left:1px solid var(--line)}
+@media(max-width:680px){#review-layout{grid-template-columns:1fr}#quick-review{max-height:27dvh}#pdf-page-view{max-height:53dvh;border-left:0;border-top:1px solid var(--line)}}
 </style>
   
 </head>
@@ -277,14 +283,17 @@ body{font-family:"Pretendard Variable","Pretendard","Malgun Gothic",system-ui,sa
         <a href="https://more.goe.go.kr/jinhak/subList/30300001922" target="_blank" rel="noopener">경기진학정보센터 자료집 ↗</a>
       </div>
     </div>
-    <div id="quick-review" hidden>
-      <p id="quick-source"></p>
+    <div id="review-layout">
+    <section id="quick-review" aria-labelledby="quick-title">
+      <h3 id="quick-title">문항</h3>
+      <p id="quick-source" role="status"></p>
       <ol id="quick-questions" class="question-list"></ol>
-    </div>
+    </section>
     <div id="pdf-page-view" hidden>
       <p id="pdf-render-status" role="status"></p>
       <canvas id="pdf-image" role="img" aria-label="원본 PDF 페이지" hidden></canvas>
       <iframe id="pdf-native-frame" title="원본 PDF 페이지" hidden></iframe>
+    </div>
     </div>
   </dialog>
 
@@ -521,7 +530,12 @@ function cleanUniversity(raw) {
 function parseData(data) {
   if (!data || !Array.isArray(data.records)) throw new Error("문항 목록이 있는 JSON 파일을 골라 주세요.");
   const ids = new Set();
+  const reviewedAdditions = {"ocr-2026-24":[[24,"어떤 질문부터 할까요?"],[24,"지원 동기가 무엇인가요?"],[24,"아스피린 합성 실험에서 불순물이 적은 아스피린을 추출하는 이유가 무엇인가요?"],[24,"아스피린의 부작용은 무엇인가요?"],[24,"당뇨병 합병증에는 대혈관 질환과 미세혈관 질환이 있다고 조사하셨는데 질환의 예시를 알려 주세요."],[24,"고등학교 2학년 때 스스로 공부하는 방식을 찾아내어 공부를 하셨다고 적혀 있는데 어떤 방식을 사용하셨나요?"],[24,"마지막으로 하고 싶은 말을 해 주세요."]],"ocr-2026-25":[[25,"지원 동기 말씀해 주세요."],[25,"ACE가 어떠한 역할을 하나요?"],[25,"(꼬리 질문) 혈압 말고 다른 역할은 안 하나요?"],[25,"단백질 모양 분석을 하셨는데 어떻게 한 거예요?"],[25,"호르몬과 수소결합에 대해 탐구하셨던 거 기억나나요?"],[25,"두 가지를 탐구하셨는데 무엇이었나요? 에스트로겐과 인슐린이었죠? 이것에 대해 설명해 주세요."],[25,"1학년 한국사 시간에 스페인독감과 식민 지배에 대해서 탐구하셨는데 기억나시나요? 스페인독감과 식민 지배의 연관성에 대해 설명해 주세요."],[26,"3학년 때 윤리와 사상 들으셨죠? 칸트의 사상이 간호사에게 왜 중요한지 설명해 주세요."],[26,"마지막으로 하고 싶은 말이나 어필하고 싶은 거 해 주세요."]]};
   const records = data.records.map((record, i) => {
+    const reviewed = data.mode === "public-catalog" && record?.questions?.length === 0
+      && Object.hasOwn(reviewedAdditions, record.id) ? reviewedAdditions[record.id] : null;
+    if (reviewed) record = {...record, ocr:false,
+      questions:reviewed.map(([,text]) => text), questionPages:reviewed.map(([page]) => page)};
     if (!record || ![2025, 2026].includes(Number(record.year)) ||
         !Number.isInteger(record.page) || record.page < 1 ||
         !Array.isArray(record.questions) || (record.questions.length === 0 && data.mode !== "public-catalog") ||
@@ -553,7 +567,7 @@ function parseData(data) {
   return {
     records: records.sort((a,b) => b.year - a.year || a.page - b.page),
     notice: data.mode === "public-catalog"
-      ? "후기에서 원본 보기를 누르면 해당 쪽이 열립니다. 전체 PDF는 학년도별로 받을 수 있습니다."
+      ? "문항·원본 보기를 누르면 원본 PDF와 공개된 문항을 함께 볼 수 있습니다."
       : typeof data.notice === "string" ? data.notice : "",
     coverage: [2025, 2026].flatMap(year => {
       const span = data.coverage?.[year];
@@ -760,6 +774,37 @@ if (typeof document !== "undefined") {
   };
 });
   const driveSources = new Map();
+  
+
+  async function showQuestions(state) {
+    const {record, pages} = state;
+    const label = byId("quick-source");
+    const list = byId("quick-questions");
+    list.replaceChildren();
+
+    function show(items, description) {
+      label.textContent = description;
+      for (const [page, text] of items) {
+        const item = document.createElement("li");
+        item.textContent = text;
+        if (page !== record.page && pages.includes(page)) {
+          const citation = document.createElement("small");
+          citation.className = "question-page";
+          citation.textContent = ` PDF ${page.toLocaleString("ko-KR")}쪽`;
+          item.append(citation);
+        }
+        list.append(item);
+      }
+    }
+
+    if (record.questions.length) {
+      show(record.questions.map((text, index) => [record.questionPages?.[index] ?? record.page, text]),
+        record.ocr ? "OCR 초안 · 원본에서 문구를 확인하세요." : "원본 대조 문항");
+      return;
+    }
+
+    label.textContent = "원본 대조 문항은 준비 중입니다. 오른쪽 또는 아래의 PDF에서 문항을 확인하세요.";
+  }
   const handles = new Map();
   const limits = {2025: 4978, 2026: 5415};
   let active;
@@ -876,7 +921,6 @@ if (typeof document !== "undefined") {
         byId("pdf-prompt").hidden = false;
         byId("pdf-retry").hidden = false;
         byId("pdf-error").textContent = "Drive에서 원본 쪽을 불러오지 못했습니다. 다시 시도하거나 전체 PDF를 받을 수 있습니다.";
-        byId("quick-review").hidden = !active.record.questions.length;
         source.loadingTask?.destroy().catch(() => {});
         return;
       }
@@ -903,16 +947,6 @@ if (typeof document !== "undefined") {
     byId("pdf-title").textContent = [record.university, record.department, record.track].filter(Boolean).join(" · ");
     byId("pdf-controls").hidden = !source;
     byId("pdf-prompt").hidden = Boolean(source);
-    const quick = byId("quick-review");
-    quick.hidden = Boolean(source) || !record.questions.length;
-    if (record.questions.length) {
-      byId("quick-source").textContent = `PDF ${page.toLocaleString("ko-KR")}쪽 · ${record.ocr ? "OCR 문항" : "원본 대조 문항"}`;
-      byId("quick-questions").replaceChildren(...record.questions.map(text => {
-        const item = document.createElement("li");
-        item.textContent = text;
-        return item;
-      }));
-    }
     byId("pdf-error").textContent = error || `원본 PDF 이미지 · ${record.year}학년도 ${page.toLocaleString("ko-KR")}쪽. 해당 학년도 전체본을 연결하면 이 쪽으로 이동합니다.`;
     byId("pdf-pick").textContent = `${record.year}학년도 PDF 선택`;
     pageView.hidden = !source;
@@ -1020,6 +1054,7 @@ if (typeof document !== "undefined") {
       .filter(page => page > 0 && page <= limits[record.year]).sort((a, b) => a - b);
     if (!pages.length) return;
     active = {record, pages, index: 0};
+    void showQuestions(active);
     error = "";
     redraw();
     dialog.showModal();
@@ -1061,7 +1096,7 @@ if (typeof document !== "undefined") {
     updateSave();
     const caseActions = element("div","case-primary");
     if (record.kind !== "demo" && record.page > 0) {
-      caseActions.append(button("primary",record.questions.length ? "문항·원본 보기" : "원본 보기",() => openOriginal(record)));
+      caseActions.append(button("primary","문항·원본 보기",() => openOriginal(record)));
     }
     caseActions.append(save);
     head.append(heading,caseActions);
