@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="interview-build" content="2025-2026-public-drive-v4">
+  <meta name="interview-build" content="2025-2026-public-drive-v5">
   <meta name="theme-color" content="#112748">
   <meta name="description" content="경기도교육청 대입 면접후기 자료집 문항 검색">
   <title>대입 면접후기 검색 · 2025–2026</title>
@@ -224,10 +224,6 @@ body{font-family:"Pretendard Variable","Pretendard","Malgun Gothic",system-ui,sa
     </section>
 
     <section class="wrap" aria-label="원본 자료집 연결">
-      <div class="pdf-files" style="margin-bottom:8px">
-        <a href="https://drive.google.com/file/d/1ZNgtRYQVXqRc5LlGBAlLSiyUBbxa4fpv/view" target="_blank" rel="noopener">2025학년도 전체 PDF 받기</a>
-        <a href="https://drive.google.com/file/d/1V-i_oKkx_82f7H1CbeF8eHmhGPvb6wQv/view" target="_blank" rel="noopener">2026학년도 전체 PDF 받기</a>
-      </div>
       <details id="pdf-setup" class="pdf-setup">
         <summary>내 원본 PDF 관리</summary>
         <p>원본 전체본을 한 번 연결하면 이 탭에서 후기별 쪽수를 바로 엽니다. 파일 권한을 기억할 수 있는 브라우저에서는 다음 방문에도 연결을 복원합니다.</p>
@@ -273,7 +269,7 @@ body{font-family:"Pretendard Variable","Pretendard","Malgun Gothic",system-ui,sa
       <button type="button" class="outline" id="pdf-prev">이전 쪽</button>
       <span id="pdf-page-status" aria-live="polite"></span>
       <button type="button" class="outline" id="pdf-next">다음 쪽</button>
-      <a id="pdf-new-tab" target="_blank" rel="noopener">전체 PDF 받기</a>
+      <a id="pdf-new-tab" target="_blank" rel="noopener" hidden>PDF 새 탭에서 열기</a>
     </div>
     <div id="pdf-prompt" hidden>
       <p id="pdf-error" role="status"></p>
@@ -738,9 +734,9 @@ if (typeof document !== "undefined") {
   const canvas = byId("pdf-image");
   const nativePdf = byId("pdf-native-frame");
   const sources = new Map();
-  const driveFiles = {"2025":{"id":"1ZNgtRYQVXqRc5LlGBAlLSiyUBbxa4fpv","size":2632001247},"2026":{"id":"1V-i_oKkx_82f7H1CbeF8eHmhGPvb6wQv","size":2329452026}};
+  const driveFiles = {"2025":{"size":2632001247},"2026":{"size":2329452026}};
   const relayOrigin = "https://gyeonggi-interview-pdf-relay.nepro59957.chatgpt.site";
-  const createDriveSource = (function publicDriveSource({id, size}, relay, year) {
+  const createDriveSource = (function publicDriveSource({size}, relay, year) {
   async function read(start, end) {
     const length = end - start;
     if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) ||
@@ -769,7 +765,6 @@ if (typeof document !== "undefined") {
         return {arrayBuffer:() => read(start, end)};
       },
     },
-    url:`https://drive.google.com/file/d/${id}/view`,
     fromDrive:true,
   };
 });
@@ -920,7 +915,7 @@ if (typeof document !== "undefined") {
         pageView.hidden = true;
         byId("pdf-prompt").hidden = false;
         byId("pdf-retry").hidden = false;
-        byId("pdf-error").textContent = "Drive에서 원본 쪽을 불러오지 못했습니다. 다시 시도하거나 전체 PDF를 받을 수 있습니다.";
+        byId("pdf-error").textContent = "원본 쪽을 불러오지 못했습니다. 다시 시도해 주세요.";
         source.loadingTask?.destroy().catch(() => {});
         return;
       }
@@ -955,9 +950,10 @@ if (typeof document !== "undefined") {
     byId("pdf-page-status").textContent = pageLabel;
     byId("pdf-prev").disabled = index === 0;
     byId("pdf-next").disabled = index === pages.length - 1;
-    byId("pdf-new-tab").textContent = source.fromDrive ? "전체 PDF 받기" : "PDF 새 탭에서 열기";
-    const href = source.fromDrive ? source.url : `${source.url}#page=${page}&view=FitH`;
-    byId("pdf-new-tab").href = href;
+    const external = byId("pdf-new-tab");
+    external.hidden = source.fromDrive;
+    if (source.fromDrive) external.removeAttribute("href");
+    else external.href = `${source.url}#page=${page}&view=FitH`;
     renderPage(source, page, `${record.year}학년도 면접후기 자료집 ${pageLabel}`);
   }
 
