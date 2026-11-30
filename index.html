@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="interview-build" content="2025-2026-public-drive-v2">
+  <meta name="interview-build" content="2025-2026-public-drive-v3">
   <meta name="theme-color" content="#112748">
   <meta name="description" content="경기도교육청 대입 면접후기 자료집 문항 검색">
   <title>대입 면접후기 검색 · 2025–2026</title>
@@ -552,7 +552,9 @@ function parseData(data) {
   });
   return {
     records: records.sort((a,b) => b.year - a.year || a.page - b.page),
-    notice: typeof data.notice === "string" ? data.notice : "",
+    notice: data.mode === "public-catalog"
+      ? "후기에서 원본 보기를 누르면 해당 쪽이 열립니다. 전체 PDF는 학년도별로 받을 수 있습니다."
+      : typeof data.notice === "string" ? data.notice : "",
     coverage: [2025, 2026].flatMap(year => {
       const span = data.coverage?.[year];
       return Number.isInteger(span?.checkedPages) && Number.isInteger(span.totalPages)
@@ -723,16 +725,16 @@ if (typeof document !== "undefined") {
   const nativePdf = byId("pdf-native-frame");
   const sources = new Map();
   const driveFiles = {"2025":{"id":"1ZNgtRYQVXqRc5LlGBAlLSiyUBbxa4fpv","size":2632001247},"2026":{"id":"1V-i_oKkx_82f7H1CbeF8eHmhGPvb6wQv","size":2329452026}};
-  const createDriveSource = (function publicDriveSource({id, size}) {
-  const download = `https://drive.usercontent.google.com/download?id=${id}&export=download&confirm=t`;
+  const relayOrigin = "https://gyeonggi-interview-pdf-relay.nepro59957.chatgpt.site";
+  const createDriveSource = (function publicDriveSource({id, size}, relay, year) {
   async function read(start, end) {
     const length = end - start;
     if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) ||
         start < 0 || end > size || length <= 0 || length > 16 * 1024 * 1024) {
       throw new Error("PDF 읽기 범위를 벗어났습니다.");
     }
-    const response = await fetch(download, {
-      headers:{Range:`bytes=${start}-${end - 1}`},
+    const endpoint = `${relay}/pdf/${year}?start=${start}&end=${end}`;
+    const response = await fetch(endpoint, {
       credentials:"omit",
       signal:AbortSignal.timeout(20000),
     });
@@ -894,7 +896,7 @@ if (typeof document !== "undefined") {
     const page = pages[index];
     let source = sources.get(record.year) || driveSources.get(record.year);
     if (!source && driveFiles[record.year]) {
-      source = createDriveSource(driveFiles[record.year]);
+      source = createDriveSource(driveFiles[record.year], relayOrigin, record.year);
       driveSources.set(record.year, source);
     }
     byId("pdf-retry").hidden = true;
@@ -1122,9 +1124,7 @@ if (typeof document !== "undefined") {
     byId("source-note").textContent = data.kind === "summary"
       ? "공개 검색 결과는 경기도교육청 면접후기에 수록된 질문의 요지입니다."
       : "학생이 작성한 면접 후기를 바탕으로 한 문항입니다.";
-    const message = loadStatus || (data.mode === "public-catalog"
-      ? "후기에서 원본 보기를 누르면 해당 쪽이 열립니다. 전체 PDF는 학년도별로 받을 수 있습니다."
-      : data.notice);
+    const message = loadStatus || data.notice;
     notice.hidden = !message || showSaved;
     notice.textContent = message;
     const coverage = byId("coverage");
