@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="interview-build" content="2025-2026-student-v2">
+  <meta name="interview-build" content="2025-2026-public-drive-v1">
   <meta name="theme-color" content="#112748">
   <meta name="description" content="경기도교육청 대입 면접후기 자료집 문항 검색">
   <title>대입 면접후기 검색 · 2025–2026</title>
@@ -218,6 +218,10 @@ body{font-family:"Pretendard Variable","Pretendard","Malgun Gothic",system-ui,sa
     </section>
 
     <section class="wrap" aria-label="원본 자료집 연결">
+      <div class="pdf-files" style="margin-bottom:8px">
+        <a href="https://drive.google.com/file/d/1ZNgtRYQVXqRc5LlGBAlLSiyUBbxa4fpv/view" target="_blank" rel="noopener">2025학년도 전체 PDF 받기</a>
+        <a href="https://drive.google.com/file/d/1V-i_oKkx_82f7H1CbeF8eHmhGPvb6wQv/view" target="_blank" rel="noopener">2026학년도 전체 PDF 받기</a>
+      </div>
       <details id="pdf-setup" class="pdf-setup">
         <summary>내 원본 PDF 관리</summary>
         <p>원본 전체본을 한 번 연결하면 이 탭에서 후기별 쪽수를 바로 엽니다. 파일 권한을 기억할 수 있는 브라우저에서는 다음 방문에도 연결을 복원합니다.</p>
@@ -263,11 +267,12 @@ body{font-family:"Pretendard Variable","Pretendard","Malgun Gothic",system-ui,sa
       <button type="button" class="outline" id="pdf-prev">이전 쪽</button>
       <span id="pdf-page-status" aria-live="polite"></span>
       <button type="button" class="outline" id="pdf-next">다음 쪽</button>
-      <a id="pdf-new-tab" target="_blank" rel="noopener">PDF 새 탭에서 열기</a>
+      <a id="pdf-new-tab" target="_blank" rel="noopener">전체 PDF 받기</a>
     </div>
     <div id="pdf-prompt" hidden>
       <p id="pdf-error" role="status"></p>
       <div class="pdf-files">
+        <button type="button" id="pdf-retry" class="primary" hidden>다시 불러오기</button>
         <button type="button" id="pdf-pick" class="outline">원본 PDF 연결</button>
         <a href="https://more.goe.go.kr/jinhak/subList/30300001922" target="_blank" rel="noopener">경기진학정보센터 자료집 ↗</a>
       </div>
@@ -717,6 +722,42 @@ if (typeof document !== "undefined") {
   const canvas = byId("pdf-image");
   const nativePdf = byId("pdf-native-frame");
   const sources = new Map();
+  const driveFiles = {"2025":{"id":"1ZNgtRYQVXqRc5LlGBAlLSiyUBbxa4fpv","size":2632001247},"2026":{"id":"1V-i_oKkx_82f7H1CbeF8eHmhGPvb6wQv","size":2329452026}};
+  const createDriveSource = (function publicDriveSource({id, size}) {
+  const download = `https://drive.usercontent.google.com/download?id=${id}&export=download&confirm=t`;
+  async function read(start, end) {
+    const length = end - start;
+    if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) ||
+        start < 0 || end > size || length <= 0 || length > 16 * 1024 * 1024) {
+      throw new Error("PDF 읽기 범위를 벗어났습니다.");
+    }
+    const response = await fetch(download, {
+      headers:{Range:`bytes=${start}-${end - 1}`},
+      credentials:"omit",
+      signal:AbortSignal.timeout(20000),
+    });
+    const range = response.headers.get("Content-Range");
+    if (response.status !== 206 || Number(response.headers.get("Content-Length")) !== length ||
+        (range && range !== `bytes ${start}-${end - 1}/${size}`)) {
+      await response.body?.cancel().catch(() => {});
+      throw new Error("Drive에서 요청한 원본 쪽을 받지 못했습니다.");
+    }
+    const data = await response.arrayBuffer();
+    if (data.byteLength !== length) throw new Error("Drive 응답이 끝까지 도착하지 않았습니다.");
+    return data;
+  }
+  return {
+    file:{
+      size,
+      slice(start = 0, end = size) {
+        return {arrayBuffer:() => read(start, end)};
+      },
+    },
+    url:`https://drive.google.com/file/d/${id}/view`,
+    fromDrive:true,
+  };
+});
+  const driveSources = new Map();
   const handles = new Map();
   const limits = {2025: 4978, 2026: 5415};
   let active;
@@ -771,7 +812,12 @@ if (typeof document !== "undefined") {
       source.document = getRenderer().then(async pdf => {
         const file = source.file;
         const tailStart = Math.max(0, file.size - 4096);
-        const tail = await file.slice(tailStart).text();
+        const chunkSize = source.fromDrive ? 131072 : 65536;
+        const [rawTail, firstChunk] = await Promise.all([
+          file.slice(tailStart).arrayBuffer(),
+          file.slice(0, chunkSize).arrayBuffer(),
+        ]);
+        const tail = new TextDecoder().decode(rawTail);
         // These scans were exported with a signed 32-bit startxref above 2 GiB.
         // Patch the pointer in memory and keep the file length and all offsets intact.
         const pointer = tail.match(/startxref\s+(-\d+)\s+%%EOF\s*$/u);
@@ -781,8 +827,7 @@ if (typeof document !== "undefined") {
           if (offset > 0 && offset < file.size) {
             const xref = await file.slice(offset, offset + 240).text();
             if (/^(?:xref\b|\d+\s+\d+\s+obj\b[\s\S]*?\/Type\s*\/XRef\b)/u.test(xref)) {
-              const rawTail = new Uint8Array(await file.slice(tailStart).arrayBuffer());
-              const asciiTail = Array.from(rawTail, byte => String.fromCharCode(byte)).join("");
+              const asciiTail = Array.from(new Uint8Array(rawTail), byte => String.fromCharCode(byte)).join("");
               const start = tailStart + asciiTail.lastIndexOf(pointer[1]);
               const bytes = new TextEncoder().encode(String(offset).padStart(pointer[1].length, " "));
               patch = {start, bytes};
@@ -804,8 +849,7 @@ if (typeof document !== "undefined") {
               () => { this.loadingTask?.destroy().catch(() => {}); });
           }
         }
-        const chunkSize = 65536;
-        const initial = new Uint8Array(await file.slice(0, chunkSize).arrayBuffer());
+        const initial = new Uint8Array(firstChunk);
         const range = new LocalPdfRanges(file.size, initial, true);
         source.loadingTask = pdf.getDocument({
           range, rangeChunkSize:chunkSize, disableAutoFetch:true, disableStream:true, useWasm:false, isEvalSupported:false,
@@ -844,6 +888,16 @@ if (typeof document !== "undefined") {
       status.hidden = true;
     } catch (failure) {
       if (revision !== request) return;
+      if (source.fromDrive) {
+        driveSources.delete(active.record.year);
+        pageView.hidden = true;
+        byId("pdf-prompt").hidden = false;
+        byId("pdf-retry").hidden = false;
+        byId("pdf-error").textContent = "Drive에서 원본 쪽을 불러오지 못했습니다. 다시 시도하거나 전체 PDF를 받을 수 있습니다.";
+        byId("quick-review").hidden = !active.record.questions.length;
+        source.loadingTask?.destroy().catch(() => {});
+        return;
+      }
       if (failure.message === "page-count") {
         status.textContent = "이 파일의 쪽수가 자료집 전체본과 다릅니다. 내 원본 PDF 관리에서 파일을 변경해 주세요.";
         return;
@@ -858,13 +912,18 @@ if (typeof document !== "undefined") {
     if (!active) return;
     const {record, pages, index} = active;
     const page = pages[index];
-    const source = sources.get(record.year);
+    let source = sources.get(record.year) || driveSources.get(record.year);
+    if (!source && driveFiles[record.year]) {
+      source = createDriveSource(driveFiles[record.year]);
+      driveSources.set(record.year, source);
+    }
+    byId("pdf-retry").hidden = true;
     byId("pdf-title").textContent = [record.university, record.department, record.track].filter(Boolean).join(" · ");
     byId("pdf-controls").hidden = !source;
     byId("pdf-prompt").hidden = Boolean(source);
     const quick = byId("quick-review");
     quick.hidden = Boolean(source) || !record.questions.length;
-    if (!quick.hidden) {
+    if (record.questions.length) {
       byId("quick-source").textContent = `PDF ${page.toLocaleString("ko-KR")}쪽 · ${record.ocr ? "OCR 문항" : "원본 대조 문항"}`;
       byId("quick-questions").replaceChildren(...record.questions.map(text => {
         const item = document.createElement("li");
@@ -880,7 +939,8 @@ if (typeof document !== "undefined") {
     byId("pdf-page-status").textContent = pageLabel;
     byId("pdf-prev").disabled = index === 0;
     byId("pdf-next").disabled = index === pages.length - 1;
-    const href = `${source.url}#page=${page}&view=FitH`;
+    byId("pdf-new-tab").textContent = source.fromDrive ? "전체 PDF 받기" : "PDF 새 탭에서 열기";
+    const href = source.fromDrive ? source.url : `${source.url}#page=${page}&view=FitH`;
     byId("pdf-new-tab").href = href;
     renderPage(source, page, `${record.year}학년도 면접후기 자료집 ${pageLabel}`);
   }
@@ -961,6 +1021,7 @@ if (typeof document !== "undefined") {
 
   byId("pdf-select-2025").addEventListener("click", () => choose(2025));
   byId("pdf-select-2026").addEventListener("click", () => choose(2026));
+  byId("pdf-retry").addEventListener("click", redraw);
   byId("pdf-pick").addEventListener("click", () => choose(active.record.year,true));
   byId("pdf-prev").addEventListener("click", () => { active.index--; redraw(); });
   byId("pdf-next").addEventListener("click", () => { active.index++; redraw(); });
@@ -1081,7 +1142,9 @@ if (typeof document !== "undefined") {
     byId("source-note").textContent = data.kind === "summary"
       ? "공개 검색 결과는 경기도교육청 면접후기에 수록된 질문의 요지입니다."
       : "학생이 작성한 면접 후기를 바탕으로 한 문항입니다.";
-    const message = loadStatus || data.notice;
+    const message = loadStatus || (data.mode === "public-catalog"
+      ? "후기에서 원본 보기를 누르면 해당 쪽이 열립니다. 전체 PDF는 학년도별로 받을 수 있습니다."
+      : data.notice);
     notice.hidden = !message || showSaved;
     notice.textContent = message;
     const coverage = byId("coverage");
