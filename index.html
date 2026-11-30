@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="interview-build" content="2025-2026-public-drive-v6">
+  <meta name="interview-build" content="2025-2026-public-drive-v7">
   <meta name="theme-color" content="#112748">
   <meta name="description" content="경기도교육청 대입 면접후기 자료집 문항 검색">
   <title>대입 면접후기 검색 · 2025–2026</title>
@@ -564,7 +564,7 @@ function parseData(data) {
   return {
     records: records.sort((a,b) => b.year - a.year || a.page - b.page),
     notice: data.mode === "public-catalog"
-      ? "문항·원본 보기를 누르면 원본 PDF와 공개된 문항을 함께 볼 수 있습니다."
+      ? "문항·원본 보기에서 원본 대조 문항 또는 OCR 미리보기를 원본 PDF와 함께 볼 수 있습니다."
       : typeof data.notice === "string" ? data.notice : "",
     coverage: [2025, 2026].flatMap(year => {
       const span = data.coverage?.[year];
@@ -770,7 +770,7 @@ if (typeof document !== "undefined") {
   };
 });
   const driveSources = new Map();
-  
+  const questionPreviews = new Map();
 
   async function showQuestions(state) {
     const {record, pages} = state;
@@ -799,7 +799,27 @@ if (typeof document !== "undefined") {
       return;
     }
 
-    label.textContent = "원본 대조 문항은 준비 중입니다. 오른쪽 또는 아래의 PDF에서 문항을 확인하세요.";
+    label.textContent = "문항을 불러오는 중입니다.";
+    const range = `${record.year}-${Math.floor((record.page - 1) / 640)}`;
+    if (!questionPreviews.has(range)) {
+      questionPreviews.set(range, (async () => {
+        const response = await fetch(`./question-preview-v1-${range}.json.gz`);
+        if (!response.ok || !response.body) throw new Error("문항 파일을 불러오지 못했습니다.");
+        return new Response(response.body.pipeThrough(new DecompressionStream("gzip"))).json();
+      })().catch(error => {
+        questionPreviews.delete(range);
+        throw error;
+      }));
+    }
+    try {
+      const group = await questionPreviews.get(range);
+      if (active !== state) return;
+      const items = Object.hasOwn(group, record.id) ? group[record.id] : [];
+      show(items, items.length ? "OCR 미리보기 · 일부 문항만 표시됩니다. 원본에서 문구를 확인하세요."
+        : "표시할 문항 텍스트가 없습니다. 원본에서 질문과 답변을 확인하세요.");
+    } catch {
+      if (active === state) label.textContent = "문항을 불러오지 못했습니다. 원본에서 확인하세요.";
+    }
   }
   const handles = new Map();
   const limits = {2025: 4978, 2026: 5415};
