@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="interview-build" content="2024-2026-public-drive-v9">
+  <meta name="interview-build" content="2024-2026-public-drive-v10">
   <meta name="theme-color" content="#112748">
   <meta name="description" content="경기도교육청 대입 면접후기 자료집 문항 검색">
   <title>대입 면접후기 검색 · 2024–2026</title>
@@ -164,6 +164,8 @@ body{font-family:"Pretendard Variable","Pretendard","Malgun Gothic",system-ui,sa
 #review-layout{display:grid;grid-template-columns:minmax(250px,2fr) minmax(0,3fr);align-items:start;border-top:1px solid var(--line)}
 #quick-review{max-height:68dvh;padding:12px 18px 18px;overflow:auto}
 #quick-title{margin:0 0 5px;font-size:1rem}
+#quick-questions:empty{display:none}
+.jump-to-page{display:inline-block;margin:.15em 0 .15em .55em;padding:2px 7px;font-size:.8rem;font-weight:650;white-space:nowrap}
 #pdf-page-view{max-height:68dvh;border-left:1px solid var(--line)}
 @media(max-width:680px){#review-layout{grid-template-columns:1fr}#quick-review{max-height:27dvh}#pdf-page-view{max-height:53dvh;border-left:0;border-top:1px solid var(--line)}}
 
@@ -237,7 +239,7 @@ body{font-family:"Pretendard Variable","Pretendard","Malgun Gothic",system-ui,sa
         </div>
         <div class="search-scope" role="group" aria-label="검색 범위">
           <input type="radio" name="scope" id="all-cases" checked><label for="all-cases">전체 후기</label>
-          <input type="radio" name="scope" id="verified-only"><label for="verified-only">검색 가능한 문항만</label>
+          <input type="radio" name="scope" id="verified-only"><label for="verified-only">텍스트 검색이 가능한 후기</label>
         </div>
       </form>
     </section>
@@ -512,6 +514,10 @@ const universityAliases = new Map([
   ["서울과학기술대학교", "서울과기대 과기대"],
   ["서울시립대학교", "서울시립대 시립대"],
   ["서울대학교", "서울대 SNU"],
+  ["경인교육대학교", "경인교대"],
+  ["서울교육대학교", "서울교대"],
+  ["청주교육대학교", "청주교대"],
+  ["춘천교육대학교", "춘천교대"],
   ["한국과학기술원", "KAIST 카이스트"],
   ["포항공과대학교", "포스텍 POSTECH"],
 ]);
@@ -721,7 +727,7 @@ if (typeof document !== "undefined") {
   }
 
   function searchableRecords() {
-    return verifiedOnly.checked ? data.records.filter(record => !record.ocr) : data.records;
+    return verifiedOnly.checked ? data.records.filter(record => !record.ocr && record.questions.length > 0) : data.records;
   }
 
   function refreshFilters() {
@@ -820,11 +826,22 @@ if (typeof document !== "undefined") {
       for (const [page, text] of items) {
         const item = document.createElement("li");
         item.textContent = text;
-        if (page !== record.page && pages.includes(page)) {
-          const citation = document.createElement("small");
-          citation.className = "question-page";
-          citation.textContent = ` PDF ${page.toLocaleString("ko-KR")}쪽`;
-          item.append(citation);
+        const pageIndex = pages.indexOf(page);
+        if (pages.length > 1 && pageIndex !== -1) {
+          const jump = document.createElement("button");
+          jump.type = "button";
+          jump.className = "outline jump-to-page";
+          jump.textContent = `PDF ${page.toLocaleString("ko-KR")}쪽`;
+          jump.setAttribute("aria-label", jump.textContent + " 원본으로 이동");
+          jump.addEventListener("click", () => {
+            if (active !== state || state.index === pageIndex) return;
+            state.index = pageIndex;
+            redraw();
+            if (window.matchMedia("(max-width: 680px)").matches) {
+              byId("pdf-page-status").scrollIntoView({block:"nearest"});
+            }
+          });
+          item.append(jump);
         }
         list.append(item);
       }
@@ -832,7 +849,7 @@ if (typeof document !== "undefined") {
 
     if (record.year === 2024) {
       show(record.questions.map(text => [record.page, text]),
-        record.questions.length ? "한글 원문에서 발췌한 문항" : "발췌해 표시할 문항 텍스트가 없습니다.");
+        record.questions.length ? "한글 원문에서 발췌한 문항" : "이 후기에서 표시할 문항을 추출하지 못했습니다. 아래 출처에서 수록 위치를 확인할 수 있습니다.");
       return;
     }
     if (record.questions.length) {
@@ -858,7 +875,7 @@ if (typeof document !== "undefined") {
       if (active !== state) return;
       const items = Object.hasOwn(group, record.id) ? group[record.id] : [];
       show(items, items.length ? "OCR 미리보기 · 일부 문항만 표시됩니다. 원본에서 문구를 확인하세요."
-        : "표시할 문항 텍스트가 없습니다. 원본에서 질문과 답변을 확인하세요.");
+        : "표시할 문항 텍스트가 없습니다. 원본 PDF에서 후기 내용을 확인할 수 있습니다.");
     } catch {
       if (active === state) label.textContent = "문항을 불러오지 못했습니다. 원본에서 확인하세요.";
     }
@@ -1002,7 +1019,7 @@ if (typeof document !== "undefined") {
       driveSources.set(record.year, source);
     }
     byId("pdf-retry").hidden = true;
-    byId("pdf-title").textContent = [record.university, record.department, record.track].filter(Boolean).join(" · ");
+    byId("pdf-title").textContent = [`${record.year}학년도`, record.university, record.department, record.track].filter(Boolean).join(" · ");
     dialog.classList.toggle("text-source", record.year === 2024);
     if (record.year === 2024) {
       byId("pdf-controls").hidden = true;
@@ -1018,7 +1035,7 @@ if (typeof document !== "undefined") {
     pageView.hidden = !source;
     if (!source) return;
     const pageLabel = `PDF ${page.toLocaleString("ko-KR")}쪽`;
-    byId("pdf-page-status").textContent = pageLabel;
+    byId("pdf-page-status").textContent = pages.length > 1 ? `${pageLabel} · ${index + 1}/${pages.length}` : pageLabel;
     byId("pdf-prev").disabled = index === 0;
     byId("pdf-next").disabled = index === pages.length - 1;
     const external = byId("pdf-new-tab");
@@ -1183,7 +1200,7 @@ if (typeof document !== "undefined") {
     const copyButton = button("outline copy","문항 복사",async () => {
       copyButton.textContent = await copy(formatRecord(record)) ? "복사 완료" : "복사 실패";
     });
-    const sourceLabel = record.kind === "demo" ? record.source : record.year === 2024 ? `${record.source} · 후기 ${record.page.toLocaleString("ko-KR")}번` :
+    const sourceLabel = record.kind === "demo" ? record.source : record.year === 2024 ? `${record.source} · 후기 ${record.page.toLocaleString("ko-KR")}번${record.questions.length ? " · 한글 발췌" : " · 표시할 문항 없음"}` :
       `${record.source} · PDF ${record.page.toLocaleString("ko-KR")}쪽${record.questions.length ? record.ocr ? " · OCR 초안" : " · 원본 대조" : ""}`;
     actions.append(element("span","card-source",sourceLabel));
     if (record.questions.length) actions.append(copyButton);
@@ -1232,7 +1249,16 @@ if (typeof document !== "undefined") {
     byId("source-note").textContent = data.kind === "summary"
       ? "공개 검색 결과는 경기도교육청 면접후기에 수록된 질문의 요지입니다."
       : "학생이 작성한 면접 후기를 바탕으로 한 문항입니다.";
-    const message = loadStatus || data.notice;
+    const selectedYear = byId("year").value;
+    const publicCatalog = activeSource?.mode === "public-catalog";
+    const yearGuide = selectedYear === "2024"
+      ? "2024학년도는 한글 문서에서 발췌한 문항과 자료집 출처를 제공합니다."
+      : selectedYear
+        ? selectedYear + "학년도는 원본 PDF를 열 수 있습니다. 원본 대조 문항이나 OCR 미리보기가 있는 후기는 문항도 함께 표시됩니다."
+        : "2024학년도는 한글 문항과 출처를, 2025·2026학년도는 원본 PDF와 제공되는 문항을 볼 수 있습니다.";
+    const message = loadStatus || (publicCatalog
+      ? yearGuide + " OCR 미리보기는 키워드 검색 대상에서 제외됩니다."
+      : data.notice);
     notice.hidden = !message || showSaved;
     notice.textContent = message;
     const coverage = byId("coverage");
@@ -1389,7 +1415,7 @@ if (typeof document !== "undefined") {
   for (const chip of document.querySelectorAll("[data-query]")) {
     chip.addEventListener("click",() => {
       query.value = chip.dataset.query;
-      for (const field of fields) byId(field).value = "";
+      for (const field of fields.slice(1)) byId(field).value = "";
       byId("all-cases").checked = true;
       refreshSearchScope();
       query.focus();
@@ -1400,7 +1426,9 @@ if (typeof document !== "undefined") {
       const year = byId("year");
       if (year.value === chip.dataset.year) return;
       year.value = chip.dataset.year;
-      year.dispatchEvent(new Event("change"));
+      page = 0;
+      refreshFilters();
+      render();
     });
   }
   fields.forEach((field,index) => byId(field).addEventListener("change",() => {
