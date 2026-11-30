@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="interview-build" content="2025-2026-public-drive-v8">
+  <meta name="interview-build" content="2024-2026-public-drive-v9">
   <meta name="theme-color" content="#112748">
   <meta name="description" content="경기도교육청 대입 면접후기 자료집 문항 검색">
-  <title>대입 면접후기 검색 · 2025–2026</title>
+  <title>대입 면접후기 검색 · 2024–2026</title>
   <style>:root{color-scheme:light;--paper:#f5f7f4;--white:#fff;--ink:#172c29;--muted:#526662;--forest:#133b37;--accent:#176454;--line:#d5dfda;--soft:#eaf2ed;--highlight:#edf4c0}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -166,6 +166,26 @@ body{font-family:"Pretendard Variable","Pretendard","Malgun Gothic",system-ui,sa
 #quick-title{margin:0 0 5px;font-size:1rem}
 #pdf-page-view{max-height:68dvh;border-left:1px solid var(--line)}
 @media(max-width:680px){#review-layout{grid-template-columns:1fr}#quick-review{max-height:27dvh}#pdf-page-view{max-height:53dvh;border-left:0;border-top:1px solid var(--line)}}
+
+.year-picker{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:16px 0 0}
+.year-picker>span{font-size:.88rem;font-weight:750;margin-right:4px;color:var(--muted)}
+.year-picker button{border:1px solid var(--line);border-radius:8px;padding:5px 12px;min-height:34px;background:#fff;color:var(--accent);font-weight:720;font-size:.91rem}
+.year-picker button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.year-picker button:disabled{opacity:.4;cursor:default}
+.filters{grid-template-columns:repeat(3,minmax(0,1fr)) auto;margin-top:11px}
+#text-source-note{display:none}
+#pdf-dialog.text-source{width:min(680px,calc(100% - 24px))}
+#pdf-dialog.text-source #review-layout{grid-template-columns:1fr}
+#pdf-dialog.text-source #quick-review{max-height:70dvh}
+#pdf-dialog.text-source #text-source-note{display:block;margin:4px 0 12px;color:var(--muted);font-size:.88rem}
+@media(max-width:650px){
+  .year-picker button{min-height:40px;padding:5px 10px}
+  .filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .reset{grid-column:auto}
+  .card-head>div:first-child{width:100%}
+  .case-primary{width:100%;justify-content:stretch}
+  .case-primary .primary{flex:1;min-height:42px;text-align:center}
+}
 </style>
   
 </head>
@@ -182,7 +202,7 @@ body{font-family:"Pretendard Variable","Pretendard","Malgun Gothic",system-ui,sa
   <main>
     <section class="intro">
       <div class="wrap">
-        <div class="intro-label">2025–2026학년도 · 경기도교육청 면접후기</div>
+        <div class="intro-label">2024–2026학년도 · 경기도교육청 면접후기</div>
         <h1>대입 면접후기 검색</h1>
         <p>지원할 대학과 학과의 실제 면접후기를 찾아보세요.</p>
       </div>
@@ -201,8 +221,15 @@ body{font-family:"Pretendard Variable","Pretendard","Malgun Gothic",system-ui,sa
             <button type="button" data-query="간호학과">간호학과</button>
             <button type="button" data-query="지원 동기">지원 동기</button>
           </div>
+          <div class="year-picker" role="group" aria-label="학년도">
+            <span aria-hidden="true">학년도</span>
+            <button type="button" data-year="" aria-pressed="true">전체</button>
+            <button type="button" data-year="2026" aria-pressed="false" disabled>2026</button>
+            <button type="button" data-year="2025" aria-pressed="false" disabled>2025</button>
+            <button type="button" data-year="2024" aria-pressed="false" disabled>2024</button>
+          </div>
           <div class="filters">
-          <label>학년도<select id="year"><option value="">전체 학년도</option></select></label>
+          <label class="sr-only">학년도<select id="year" tabindex="-1"><option value="">전체 학년도</option></select></label>
           <label>대학<select id="university"><option value="">전체 대학</option></select></label>
           <label>모집단위<select id="department"><option value="">전체 모집단위</option></select></label>
           <label>전형<select id="track"><option value="">전체 전형</option></select></label>
@@ -210,7 +237,7 @@ body{font-family:"Pretendard Variable","Pretendard","Malgun Gothic",system-ui,sa
         </div>
         <div class="search-scope" role="group" aria-label="검색 범위">
           <input type="radio" name="scope" id="all-cases" checked><label for="all-cases">전체 후기</label>
-          <input type="radio" name="scope" id="verified-only"><label for="verified-only">문항 바로 보기</label>
+          <input type="radio" name="scope" id="verified-only"><label for="verified-only">검색 가능한 문항만</label>
         </div>
       </form>
     </section>
@@ -283,6 +310,7 @@ body{font-family:"Pretendard Variable","Pretendard","Malgun Gothic",system-ui,sa
     <section id="quick-review" aria-labelledby="quick-title">
       <h3 id="quick-title">문항</h3>
       <p id="quick-source" role="status"></p>
+      <p id="text-source-note"></p>
       <ol id="quick-questions" class="question-list"></ol>
     </section>
     <div id="pdf-page-view" hidden>
@@ -541,7 +569,7 @@ function parseData(data) {
       && Object.hasOwn(reviewedAdditions, record.id) ? reviewedAdditions[record.id] : null;
     if (reviewed) record = {...record, ocr:false,
       questions:reviewed.map(([,text]) => text), questionPages:reviewed.map(([page]) => page)};
-    if (!record || ![2025, 2026].includes(Number(record.year)) ||
+    if (!record || ![2024, 2025, 2026].includes(Number(record.year)) ||
         !Number.isInteger(record.page) || record.page < 1 ||
         !Array.isArray(record.questions) || (record.questions.length === 0 && data.mode !== "public-catalog") ||
         record.questions.some(question => typeof question !== "string" || !question.trim())) {
@@ -618,7 +646,7 @@ function formatRecord(record) {
     const page = record.questionPages?.[index];
     return `${index + 1}. ${question}${page && page !== record.page ? ` (PDF ${page}쪽)` : ""}`;
   }),
-    `출처  ${record.source}${record.kind === "demo" ? "" : ` · PDF ${record.page}쪽`}${record.kind === "summary" ? " · 질문 요지" : ""}`].join("\n");
+    `출처  ${record.source}${record.kind === "demo" ? "" : record.year === 2024 ? ` · 후기 ${record.page}번` : ` · PDF ${record.page}쪽`}${record.kind === "summary" ? " · 질문 요지" : ""}`].join("\n");
 }
 
 if (typeof module !== "undefined") module.exports = {normalize,getQuery,parseData,selectRecords,uniqueValues,formatRecord};
@@ -802,6 +830,11 @@ if (typeof document !== "undefined") {
       }
     }
 
+    if (record.year === 2024) {
+      show(record.questions.map(text => [record.page, text]),
+        record.questions.length ? "한글 원문에서 발췌한 문항" : "발췌해 표시할 문항 텍스트가 없습니다.");
+      return;
+    }
     if (record.questions.length) {
       show(record.questions.map((text, index) => [record.questionPages?.[index] ?? record.page, text]),
         record.ocr ? "OCR 초안 · 원본에서 문구를 확인하세요." : "원본 대조 문항");
@@ -970,6 +1003,14 @@ if (typeof document !== "undefined") {
     }
     byId("pdf-retry").hidden = true;
     byId("pdf-title").textContent = [record.university, record.department, record.track].filter(Boolean).join(" · ");
+    dialog.classList.toggle("text-source", record.year === 2024);
+    if (record.year === 2024) {
+      byId("pdf-controls").hidden = true;
+      byId("pdf-prompt").hidden = true;
+      pageView.hidden = true;
+      byId("text-source-note").textContent = `출처 · ${record.source} · 후기 ${record.page.toLocaleString("ko-KR")}번 (수록 순서)`;
+      return;
+    }
     byId("pdf-controls").hidden = !source;
     byId("pdf-prompt").hidden = Boolean(source);
     byId("pdf-error").textContent = error || `원본 PDF 이미지 · ${record.year}학년도 ${page.toLocaleString("ko-KR")}쪽. 해당 학년도 전체본을 연결하면 이 쪽으로 이동합니다.`;
@@ -1077,7 +1118,7 @@ if (typeof document !== "undefined") {
 
   return record => {
     const pages = [...new Set([record.casePage, record.page, ...(record.questionPages || []), ...record.originalPages])]
-      .filter(page => page > 0 && page <= limits[record.year]).sort((a, b) => a - b);
+      .filter(page => page > 0 && (record.year === 2024 || page <= limits[record.year])).sort((a, b) => a - b);
     if (!pages.length) return;
     active = {record, pages, index: 0};
     void showQuestions(active);
@@ -1122,7 +1163,7 @@ if (typeof document !== "undefined") {
     updateSave();
     const caseActions = element("div","case-primary");
     if (record.kind !== "demo" && record.page > 0) {
-      caseActions.append(button("primary","문항·원본 보기",() => openOriginal(record)));
+      caseActions.append(button("primary",record.year === 2024 ? "문항·출처 보기" : "문항·원본 보기",() => openOriginal(record)));
     }
     caseActions.append(save);
     head.append(heading,caseActions);
@@ -1142,7 +1183,7 @@ if (typeof document !== "undefined") {
     const copyButton = button("outline copy","문항 복사",async () => {
       copyButton.textContent = await copy(formatRecord(record)) ? "복사 완료" : "복사 실패";
     });
-    const sourceLabel = record.kind === "demo" ? record.source :
+    const sourceLabel = record.kind === "demo" ? record.source : record.year === 2024 ? `${record.source} · 후기 ${record.page.toLocaleString("ko-KR")}번` :
       `${record.source} · PDF ${record.page.toLocaleString("ko-KR")}쪽${record.questions.length ? record.ocr ? " · OCR 초안" : " · 원본 대조" : ""}`;
     actions.append(element("span","card-source",sourceLabel));
     if (record.questions.length) actions.append(copyButton);
@@ -1151,7 +1192,7 @@ if (typeof document !== "undefined") {
       record.questionFields.some(text => alternatives.some(term => text.includes(term))));
     card.append(head);
     if (record.questions.length) {
-      const label = record.ocr ? "OCR 문항 보기" : "원본 대조 문항 보기";
+      const label = record.year === 2024 ? "문항 발췌 보기" : record.ocr ? "OCR 문항 보기" : "원본 대조 문항 보기";
       transcript.append(element("summary","",label + " · " + record.questions.length + "개"),questions);
       card.append(transcript);
     }
@@ -1172,7 +1213,13 @@ if (typeof document !== "undefined") {
     page = Math.min(page,pageCount - 1);
     byId("results-title").textContent = showSaved ? "담은 문항" : "검색 결과";
     const countLabel = data.kind === "summary" ? "질문 요지" : matches.some(record => record.ocr && record.questions.length) ? "질문 후보" : "문항";
-    byId("result-count").textContent = `후기 ${matches.length.toLocaleString("ko-KR")}건 · ${countLabel} ${count.toLocaleString("ko-KR")}개`;
+
+    byId("result-count").textContent = `후기 ${matches.length.toLocaleString("ko-KR")}건${count ? ` · 검색 가능 ${countLabel} ${count.toLocaleString("ko-KR")}개` : ""}`;
+    const year = byId("year");
+    for (const chip of document.querySelectorAll("[data-year]")) {
+      chip.disabled = !Array.from(year.options).some(option => option.value === chip.dataset.year);
+      chip.setAttribute("aria-pressed", String(year.value === chip.dataset.year));
+    }
     byId("search-panel").hidden = showSaved;
     contents.parentElement.hidden = showSaved;
     byId("show-search").setAttribute("aria-pressed",String(!showSaved));
@@ -1348,6 +1395,14 @@ if (typeof document !== "undefined") {
       query.focus();
     });
   }
+  for (const chip of document.querySelectorAll("[data-year]")) {
+    chip.addEventListener("click", () => {
+      const year = byId("year");
+      if (year.value === chip.dataset.year) return;
+      year.value = chip.dataset.year;
+      year.dispatchEvent(new Event("change"));
+    });
+  }
   fields.forEach((field,index) => byId(field).addEventListener("change",() => {
     for (const child of fields.slice(index + 1)) byId(child).value = "";
     page = 0;
@@ -1437,7 +1492,21 @@ if (typeof document !== "undefined") {
       if (!response.ok || !response.body) throw new Error("자료 불러오기 실패");
       const raw = await new Response(response.body.pipeThrough(new DecompressionStream("gzip"))).json();
       if (!Array.isArray(raw.records) || raw.records.length !== 8562) throw new Error("자료 건수 불일치");
-      if (revision === importRevision) loadData(raw,true);
+
+      if (revision !== importRevision) return;
+      try {
+        const early = await fetch("./catalog-2024-v1.json.gz");
+        if (!early.ok || !early.body) throw new Error("2024학년도 자료 불러오기 실패");
+        const extracted = await new Response(early.body.pipeThrough(new DecompressionStream("gzip"))).json();
+        if (!Array.isArray(extracted.records) || !extracted.records.length ||
+          extracted.records.some(record => record.year !== 2024)) throw new Error("2024학년도 자료 형식 오류");
+        if (revision === importRevision) loadData({...raw, records:[...raw.records, ...extracted.records]},true);
+      } catch {
+        if (revision !== importRevision) return;
+        loadData(raw,true);
+        loadStatus = "2024학년도 자료를 불러오지 못했습니다. 새로고침해 다시 시도해 주세요.";
+        render();
+      }
     } catch {
       if (revision !== importRevision) return;
       loadStatus = "전체 후기 색인을 불러오지 못했습니다. 원본과 대조한 후기부터 표시합니다.";
