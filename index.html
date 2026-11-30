@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="interview-build" content="2024-2026-public-drive-v11">
+  <meta name="interview-build" content="2024-2026-public-drive-v12">
   <meta name="theme-color" content="#112748">
   <meta name="description" content="경기도교육청 대입 면접후기 자료집 문항 검색">
   <title>대입 면접 아카이브 · 경기도교육청</title>
@@ -229,6 +229,16 @@ body{font-family:"Pretendard Variable","Pretendard","Malgun Gothic",system-ui,sa
   .year-picker{margin-top:12px;padding-top:10px}
   .query-help{font-size:.79rem}
 }
+
+#pdf-reveal{padding:0 16px 10px}
+#pdf-show-original{min-height:40px}
+#pdf-dialog.questions-first{width:min(720px,calc(100% - 24px))}
+#pdf-dialog.questions-first #review-layout,
+#pdf-dialog.original-only #review-layout{grid-template-columns:1fr}
+#pdf-dialog.questions-first #quick-review{max-height:70dvh}
+#pdf-dialog.original-only #quick-review{padding-bottom:5px}
+#pdf-dialog.original-only #pdf-page-view{border-left:0;border-top:1px solid var(--line)}
+@media(max-width:680px){#pdf-dialog.questions-first #quick-review{max-height:68dvh}}
 </style>
   
 </head>
@@ -333,9 +343,12 @@ body{font-family:"Pretendard Variable","Pretendard","Malgun Gothic",system-ui,sa
       <h2 id="pdf-title">원본 면접후기</h2>
       <form method="dialog"><button type="submit" class="outline" autofocus>닫기</button></form>
     </div>
+    <div id="pdf-reveal" hidden>
+      <button type="button" id="pdf-show-original" class="outline" aria-controls="pdf-page-view">원본 확인</button>
+    </div>
     <div class="pdf-controls" id="pdf-controls">
       <button type="button" class="outline" id="pdf-prev">이전 쪽</button>
-      <span id="pdf-page-status" aria-live="polite"></span>
+      <span id="pdf-page-status" aria-live="polite" tabindex="-1"></span>
       <button type="button" class="outline" id="pdf-next">다음 쪽</button>
       <a id="pdf-new-tab" target="_blank" rel="noopener" hidden>PDF 새 탭에서 열기</a>
     </div>
@@ -604,6 +617,7 @@ function parseData(data) {
   const sourceAdditions = {"continuations":{"ocr-2025-2449":[2450],"ocr-2025-4786":[4787],"ocr-2026-954":[955],"ocr-2026-1305":[1306],"ocr-2026-1312":[1313],"ocr-2026-1618":[1619],"ocr-2026-2394":[2395],"ocr-2026-4816":[4817],"ocr-2026-4860":[4861],"ocr-2026-5155":[5156],"ocr-2026-5249":[5250],"ocr-2026-5262":[5263]},"cases":[{"id":"review-2025-868","year":2025,"university":"경인교육대학교","department":"초등교육과","track":"교직적성전형","page":868,"originalPages":[868],"questions":[],"questionPages":[],"ocr":false},{"id":"review-2025-3624","year":2025,"university":"연세대학교(서울)","department":"사회환경시스템공학부","track":"활동우수형","page":3624,"originalPages":[3624],"questions":[],"questionPages":[],"ocr":false},{"id":"review-2026-5308","year":2026,"university":"한양대학교(서울)","department":"데이터사이언스학과","track":"학생부종합(면접형)","page":5308,"originalPages":[5308],"questions":[],"questionPages":[],"ocr":false}]};
   const publicCatalog = data.mode === "public-catalog";
   const incomingIds = new Set(data.records.map(record => record?.id));
+  const withoutOcrPreview = new Set(["ocr-2025-1048","ocr-2025-1065","ocr-2025-1067","ocr-2025-1073","ocr-2025-1074","ocr-2025-1084","ocr-2025-1085","ocr-2025-1089","ocr-2025-1090","ocr-2025-1091","ocr-2025-1092","ocr-2025-1096","ocr-2025-1097","ocr-2025-1144","ocr-2025-1153","ocr-2025-1163","ocr-2025-1216","ocr-2025-1275","ocr-2025-1303","ocr-2025-1318","ocr-2025-1373","ocr-2025-1375","ocr-2025-1378","ocr-2025-1380","ocr-2025-1390","ocr-2025-1403","ocr-2025-1404","ocr-2025-1405","ocr-2025-1460","ocr-2025-1478","ocr-2025-1489","ocr-2025-1496","ocr-2025-1502","ocr-2025-1515","ocr-2025-1670","ocr-2025-1679","ocr-2025-1712","ocr-2025-1760","ocr-2025-1793","ocr-2025-1836","ocr-2025-1900","ocr-2025-1936","ocr-2025-1952","ocr-2025-1961","ocr-2025-1972","ocr-2025-1995","ocr-2025-2089","ocr-2025-2096","ocr-2025-2129","ocr-2025-2145","ocr-2025-2161","ocr-2025-2165","ocr-2025-2172","ocr-2025-2252","ocr-2025-2253","ocr-2025-2266","ocr-2025-2280","ocr-2025-2283","ocr-2025-2305","ocr-2025-2309","ocr-2025-2310","ocr-2025-2320","ocr-2025-2389","ocr-2025-2433","ocr-2025-2434","ocr-2025-246","ocr-2025-2490","ocr-2025-2498","ocr-2025-250","ocr-2025-2503","ocr-2025-2536","ocr-2025-2559","ocr-2025-2565","ocr-2025-2662","ocr-2025-2663","ocr-2025-2664","ocr-2025-2665","ocr-2025-2666","ocr-2025-2668","ocr-2025-2669","ocr-2025-2672","ocr-2025-2673","ocr-2025-2676","ocr-2025-2677","ocr-2025-2679","ocr-2025-2680","ocr-2025-2682","ocr-2025-2683","ocr-2025-2685","ocr-2025-2688","ocr-2025-2690","ocr-2025-2692","ocr-2025-2694","ocr-2025-2695","ocr-2025-2697","ocr-2025-2699","ocr-2025-27","ocr-2025-2700","ocr-2025-2705","ocr-2025-2733","ocr-2025-2738","ocr-2025-2752","ocr-2025-2756","ocr-2025-2761","ocr-2025-2784","ocr-2025-2789","ocr-2025-2798","ocr-2025-2890","ocr-2025-2939","ocr-2025-2949","ocr-2025-2950","ocr-2025-2952","ocr-2025-2954","ocr-2025-2955","ocr-2025-2961","ocr-2025-2964","ocr-2025-2965","ocr-2025-2971","ocr-2025-2976","ocr-2025-2984","ocr-2025-2990","ocr-2025-3158","ocr-2025-3186","ocr-2025-32","ocr-2025-3228","ocr-2025-3322","ocr-2025-3331","ocr-2025-3344","ocr-2025-3345","ocr-2025-3346","ocr-2025-3350","ocr-2025-3352","ocr-2025-3356","ocr-2025-3362","ocr-2025-3365","ocr-2025-3369","ocr-2025-3388","ocr-2025-3580","ocr-2025-3581","ocr-2025-3586","ocr-2025-3593","ocr-2025-3595","ocr-2025-3599","ocr-2025-3600","ocr-2025-3605","ocr-2025-3608","ocr-2025-3611","ocr-2025-3612","ocr-2025-3614","ocr-2025-3615","ocr-2025-3617","ocr-2025-3620","ocr-2025-3623","ocr-2025-3627","ocr-2025-3629","ocr-2025-3633","ocr-2025-3636","ocr-2025-3637","ocr-2025-3638","ocr-2025-3643","ocr-2025-3645","ocr-2025-3646","ocr-2025-3647","ocr-2025-3653","ocr-2025-3654","ocr-2025-3656","ocr-2025-3662","ocr-2025-3663","ocr-2025-3664","ocr-2025-3666","ocr-2025-3668","ocr-2025-3670","ocr-2025-3672","ocr-2025-3682","ocr-2025-3684","ocr-2025-3701","ocr-2025-3750","ocr-2025-3768","ocr-2025-3782","ocr-2025-3786","ocr-2025-3801","ocr-2025-3808","ocr-2025-3811","ocr-2025-3871","ocr-2025-3910","ocr-2025-3947","ocr-2025-3955","ocr-2025-3966","ocr-2025-4023","ocr-2025-4029","ocr-2025-4089","ocr-2025-4119","ocr-2025-4141","ocr-2025-4176","ocr-2025-4255","ocr-2025-4277","ocr-2025-4283","ocr-2025-4289","ocr-2025-4331","ocr-2025-4334","ocr-2025-4400","ocr-2025-4411","ocr-2025-4417","ocr-2025-4444","ocr-2025-4451","ocr-2025-4463","ocr-2025-4470","ocr-2025-451","ocr-2025-4519","ocr-2025-4520","ocr-2025-4527","ocr-2025-4529","ocr-2025-4537","ocr-2025-4541","ocr-2025-4704","ocr-2025-4709","ocr-2025-4730","ocr-2025-4732","ocr-2025-4744","ocr-2025-4746","ocr-2025-4752","ocr-2025-4783","ocr-2025-4786","ocr-2025-4790","ocr-2025-4813","ocr-2025-4832","ocr-2025-4835","ocr-2025-4845","ocr-2025-4852","ocr-2025-4902","ocr-2025-503","ocr-2025-524","ocr-2025-656","ocr-2025-811","ocr-2025-847","ocr-2025-863","ocr-2025-866","ocr-2025-867","ocr-2025-869","ocr-2025-870","ocr-2026-1021","ocr-2026-1082","ocr-2026-1093","ocr-2026-1131","ocr-2026-1139","ocr-2026-1140","ocr-2026-1144","ocr-2026-1169","ocr-2026-1171","ocr-2026-122","ocr-2026-1222","ocr-2026-1266","ocr-2026-1267","ocr-2026-1268","ocr-2026-1277","ocr-2026-1278","ocr-2026-1282","ocr-2026-1283","ocr-2026-1284","ocr-2026-1287","ocr-2026-1294","ocr-2026-1298","ocr-2026-1303","ocr-2026-1307","ocr-2026-1309","ocr-2026-1310","ocr-2026-1314","ocr-2026-1318","ocr-2026-1319","ocr-2026-1320","ocr-2026-1326","ocr-2026-1427","ocr-2026-1428","ocr-2026-145","ocr-2026-1489","ocr-2026-1490","ocr-2026-1498","ocr-2026-1521","ocr-2026-1566","ocr-2026-159","ocr-2026-1628","ocr-2026-1663","ocr-2026-1669","ocr-2026-1689","ocr-2026-1695","ocr-2026-1707","ocr-2026-1781","ocr-2026-1816","ocr-2026-1828","ocr-2026-184","ocr-2026-1863","ocr-2026-1865","ocr-2026-1931","ocr-2026-2052","ocr-2026-2053","ocr-2026-2113","ocr-2026-2115","ocr-2026-2131","ocr-2026-2145","ocr-2026-2194","ocr-2026-2220","ocr-2026-2247","ocr-2026-225","ocr-2026-2277","ocr-2026-2325","ocr-2026-2343","ocr-2026-2345","ocr-2026-235","ocr-2026-2350","ocr-2026-2357","ocr-2026-236","ocr-2026-2363","ocr-2026-2378","ocr-2026-2389","ocr-2026-2398","ocr-2026-2400","ocr-2026-2431","ocr-2026-2451","ocr-2026-2466","ocr-2026-2560","ocr-2026-257","ocr-2026-2573","ocr-2026-2621","ocr-2026-2624","ocr-2026-2630","ocr-2026-2642","ocr-2026-2660","ocr-2026-2674","ocr-2026-2675","ocr-2026-2676","ocr-2026-2690","ocr-2026-2691","ocr-2026-2739","ocr-2026-2747","ocr-2026-2770","ocr-2026-2841","ocr-2026-2844","ocr-2026-2897","ocr-2026-2900","ocr-2026-2908","ocr-2026-2914","ocr-2026-2926","ocr-2026-2930","ocr-2026-2948","ocr-2026-3035","ocr-2026-3041","ocr-2026-3082","ocr-2026-3123","ocr-2026-3125","ocr-2026-3143","ocr-2026-3209","ocr-2026-3210","ocr-2026-3211","ocr-2026-3215","ocr-2026-3216","ocr-2026-3217","ocr-2026-3219","ocr-2026-3220","ocr-2026-3221","ocr-2026-3224","ocr-2026-3226","ocr-2026-3227","ocr-2026-3229","ocr-2026-3230","ocr-2026-3231","ocr-2026-3232","ocr-2026-3233","ocr-2026-3234","ocr-2026-3235","ocr-2026-3239","ocr-2026-3240","ocr-2026-3241","ocr-2026-3242","ocr-2026-3245","ocr-2026-3246","ocr-2026-3247","ocr-2026-3248","ocr-2026-3249","ocr-2026-325","ocr-2026-3250","ocr-2026-3251","ocr-2026-3252","ocr-2026-3253","ocr-2026-3254","ocr-2026-3256","ocr-2026-3259","ocr-2026-3276","ocr-2026-3286","ocr-2026-3291","ocr-2026-3297","ocr-2026-3298","ocr-2026-3331","ocr-2026-3391","ocr-2026-3421","ocr-2026-3440","ocr-2026-3457","ocr-2026-3483","ocr-2026-3542","ocr-2026-3549","ocr-2026-3594","ocr-2026-3596","ocr-2026-3601","ocr-2026-3614","ocr-2026-3623","ocr-2026-3641","ocr-2026-3643","ocr-2026-3653","ocr-2026-3664","ocr-2026-3669","ocr-2026-3672","ocr-2026-3678","ocr-2026-3682","ocr-2026-3722","ocr-2026-3773","ocr-2026-3790","ocr-2026-3818","ocr-2026-3832","ocr-2026-384","ocr-2026-3911","ocr-2026-3956","ocr-2026-3959","ocr-2026-3967","ocr-2026-3970","ocr-2026-3973","ocr-2026-3979","ocr-2026-3982","ocr-2026-4041","ocr-2026-4052","ocr-2026-4061","ocr-2026-4190","ocr-2026-4194","ocr-2026-4195","ocr-2026-4197","ocr-2026-4205","ocr-2026-4207","ocr-2026-4208","ocr-2026-4209","ocr-2026-4212","ocr-2026-4213","ocr-2026-4214","ocr-2026-4217","ocr-2026-4218","ocr-2026-4221","ocr-2026-4222","ocr-2026-4224","ocr-2026-4225","ocr-2026-4226","ocr-2026-4229","ocr-2026-423","ocr-2026-4237","ocr-2026-4240","ocr-2026-4245","ocr-2026-4247","ocr-2026-4248","ocr-2026-4249","ocr-2026-4252","ocr-2026-4253","ocr-2026-4259","ocr-2026-4262","ocr-2026-4263","ocr-2026-4268","ocr-2026-4269","ocr-2026-4272","ocr-2026-4273","ocr-2026-4275","ocr-2026-4278","ocr-2026-4279","ocr-2026-4281","ocr-2026-4322","ocr-2026-4328","ocr-2026-4350","ocr-2026-4352","ocr-2026-4379","ocr-2026-4401","ocr-2026-4404","ocr-2026-4407","ocr-2026-4409","ocr-2026-4440","ocr-2026-4481","ocr-2026-4515","ocr-2026-460","ocr-2026-4712","ocr-2026-4740","ocr-2026-4753","ocr-2026-4758","ocr-2026-4759","ocr-2026-4832","ocr-2026-4839","ocr-2026-4843","ocr-2026-4845","ocr-2026-486","ocr-2026-4875","ocr-2026-4876","ocr-2026-4879","ocr-2026-4882","ocr-2026-4909","ocr-2026-4920","ocr-2026-4974","ocr-2026-4983","ocr-2026-5010","ocr-2026-5011","ocr-2026-5012","ocr-2026-5017","ocr-2026-5032","ocr-2026-507","ocr-2026-5070","ocr-2026-5082","ocr-2026-5171","ocr-2026-5182","ocr-2026-5187","ocr-2026-5199","ocr-2026-5205","ocr-2026-5219","ocr-2026-5234","ocr-2026-5242","ocr-2026-5248","ocr-2026-5252","ocr-2026-5255","ocr-2026-5257","ocr-2026-5261","ocr-2026-5270","ocr-2026-5276","ocr-2026-529","ocr-2026-5294","ocr-2026-5316","ocr-2026-5329","ocr-2026-5342","ocr-2026-5347","ocr-2026-5348","ocr-2026-5387","ocr-2026-540","ocr-2026-5400","ocr-2026-653","ocr-2026-699","ocr-2026-713","ocr-2026-714","ocr-2026-757","ocr-2026-762","ocr-2026-80","ocr-2026-878","ocr-2026-891","ocr-2026-896","ocr-2026-901","ocr-2026-956","ocr-2026-96","ocr-2026-971","review-2025-3624","review-2025-868","review-2026-5308"]);
   const sourceRecords = publicCatalog
     ? [...data.records, ...sourceAdditions.cases.filter(record => !incomingIds.has(record.id))] : data.records;
   const records = sourceRecords.map((record, i) => {
@@ -642,6 +656,8 @@ function parseData(data) {
       ? record.questionPages : null;
     return {id, year, page:record.page, casePage, university, department, track, source, questions,
       fields, questionFields, questionPages, ocr:record.ocr === true,
+      hasOcrPreview: publicCatalog && year >= 2025 && !questions.length &&
+        id.startsWith("ocr-" + year + "-") && !withoutOcrPreview.has(id),
       originalPages: Array.isArray(record.originalPages) ? record.originalPages.filter(Number.isInteger) : []};
   });
   return {
@@ -874,12 +890,7 @@ if (typeof document !== "undefined") {
           jump.textContent = `PDF ${page.toLocaleString("ko-KR")}쪽`;
           jump.setAttribute("aria-label", jump.textContent + " 원본으로 이동");
           jump.addEventListener("click", () => {
-            if (active !== state || state.index === pageIndex) return;
-            state.index = pageIndex;
-            redraw();
-            if (window.matchMedia("(max-width: 680px)").matches) {
-              byId("pdf-page-status").scrollIntoView({block:"nearest"});
-            }
+            if (active === state) revealOriginal(pageIndex);
           });
           item.append(jump);
         }
@@ -898,6 +909,10 @@ if (typeof document !== "undefined") {
       return;
     }
 
+    if (!record.hasOcrPreview) {
+      show([], "표시할 문항 텍스트가 없습니다. 아래 원본에서 후기를 확인하세요.");
+      return;
+    }
     label.textContent = "문항을 불러오는 중입니다.";
     const range = `${record.year}-${Math.floor((record.page - 1) / 640)}`;
     if (!questionPreviews.has(range)) {
@@ -1049,25 +1064,47 @@ if (typeof document !== "undefined") {
     }
   }
 
+  function revealOriginal(index) {
+    if (!active || active.record.year === 2024) return;
+    if (active.originalVisible && active.index === index) return;
+    active.originalVisible = true;
+    active.index = index;
+    redraw();
+
+    const controls = byId("pdf-controls");
+    const focusTarget = controls.hidden ? byId("pdf-pick") : byId("pdf-page-status");
+    focusTarget.focus({preventScroll:true});
+    if (!pageView.hidden && window.matchMedia("(max-width: 680px)").matches) {
+      pageView.scrollIntoView({block:"nearest"});
+    }
+  }
+
   function redraw() {
     if (!active) return;
-    const {record, pages, index} = active;
+    const {record, pages, index, originalVisible} = active;
     const page = pages[index];
+    const hasQuestions = record.questions.length > 0 || record.hasOcrPreview;
+    const isTextSource = record.year === 2024;
+    dialog.classList.toggle("text-source", isTextSource);
+    dialog.classList.toggle("questions-first", !isTextSource && !originalVisible);
+    dialog.classList.toggle("original-only", !isTextSource && originalVisible && !hasQuestions);
+    byId("pdf-title").textContent = [`${record.year}학년도`, record.university, record.department, record.track].filter(Boolean).join(" · ");
+    byId("pdf-reveal").hidden = isTextSource || originalVisible;
+    if (isTextSource || !originalVisible) {
+      byId("pdf-controls").hidden = true;
+      byId("pdf-prompt").hidden = true;
+      pageView.hidden = true;
+      byId("text-source-note").textContent = isTextSource
+        ? `출처 · ${record.source} · 후기 ${record.page.toLocaleString("ko-KR")}번 (수록 순서)` : "";
+      return;
+    }
+
     let source = sources.get(record.year) || driveSources.get(record.year);
     if (!source && driveFiles[record.year]) {
       source = createDriveSource(driveFiles[record.year], relayOrigin, record.year);
       driveSources.set(record.year, source);
     }
     byId("pdf-retry").hidden = true;
-    byId("pdf-title").textContent = [`${record.year}학년도`, record.university, record.department, record.track].filter(Boolean).join(" · ");
-    dialog.classList.toggle("text-source", record.year === 2024);
-    if (record.year === 2024) {
-      byId("pdf-controls").hidden = true;
-      byId("pdf-prompt").hidden = true;
-      pageView.hidden = true;
-      byId("text-source-note").textContent = `출처 · ${record.source} · 후기 ${record.page.toLocaleString("ko-KR")}번 (수록 순서)`;
-      return;
-    }
     byId("pdf-controls").hidden = !source;
     byId("pdf-prompt").hidden = Boolean(source);
     byId("pdf-error").textContent = error || `원본 PDF 이미지 · ${record.year}학년도 ${page.toLocaleString("ko-KR")}쪽. 해당 학년도 전체본을 연결하면 이 쪽으로 이동합니다.`;
@@ -1161,6 +1198,7 @@ if (typeof document !== "undefined") {
 
   byId("pdf-select-2025").addEventListener("click", () => choose(2025));
   byId("pdf-select-2026").addEventListener("click", () => choose(2026));
+  byId("pdf-show-original").addEventListener("click", () => revealOriginal(active?.index ?? 0));
   byId("pdf-retry").addEventListener("click", redraw);
   byId("pdf-pick").addEventListener("click", () => choose(active.record.year,true));
   byId("pdf-prev").addEventListener("click", () => { active.index--; redraw(); });
@@ -1177,11 +1215,12 @@ if (typeof document !== "undefined") {
     const pages = [...new Set([record.casePage, record.page, ...(record.questionPages || []), ...record.originalPages])]
       .filter(page => page > 0 && (record.year === 2024 || page <= limits[record.year])).sort((a, b) => a - b);
     if (!pages.length) return;
-    active = {record, pages, index: 0};
+    const originalVisible = record.year >= 2025 && !record.questions.length && !record.hasOcrPreview;
+    active = {record, pages, index: 0, originalVisible};
     void showQuestions(active);
     error = "";
-    redraw();
     dialog.showModal();
+    redraw();
   };
 })(byId);
 
@@ -1220,7 +1259,9 @@ if (typeof document !== "undefined") {
     updateSave();
     const caseActions = element("div","case-primary");
     if (record.kind !== "demo" && record.page > 0) {
-      caseActions.append(button("primary",record.year === 2024 ? "문항·출처 보기" : "문항·원본 보기",() => openOriginal(record)));
+      const hasQuestions = record.questions.length > 0 || record.hasOcrPreview;
+      const label = hasQuestions ? "문항 보기" : record.year === 2024 ? "출처 보기" : "원본 보기";
+      caseActions.append(button("primary", label, () => openOriginal(record)));
     }
     caseActions.append(save);
     head.append(heading,caseActions);
@@ -1294,8 +1335,8 @@ if (typeof document !== "undefined") {
     const yearGuide = selectedYear === "2024"
       ? "2024학년도는 한글 문서에서 발췌한 문항과 자료집 출처를 제공합니다."
       : selectedYear
-        ? selectedYear + "학년도는 원본 PDF를 열 수 있습니다. 원본 대조 문항이나 OCR 미리보기가 있는 후기는 문항도 함께 표시됩니다."
-        : "2024학년도는 한글 문항과 출처를, 2025·2026학년도는 원본 PDF와 제공되는 문항을 볼 수 있습니다.";
+        ? selectedYear + "학년도는 문항을 먼저 보여 줍니다. 원본은 ‘원본 확인’에서 열 수 있습니다."
+        : "2024학년도는 한글 문항과 출처를 제공합니다. 2025·2026학년도는 문항을 먼저 읽고 원본을 열 수 있습니다.";
     const message = loadStatus || (publicCatalog
       ? yearGuide + " OCR 미리보기는 키워드 검색 대상에서 제외됩니다."
       : data.notice);
