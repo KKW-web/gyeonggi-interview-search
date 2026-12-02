@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="interview-build" content="2024-2026-public-drive-v14">
+  <meta name="interview-build" content="2024-2026-public-drive-v15">
   <meta name="theme-color" content="#112748">
   <meta name="description" content="경기도교육청 대입 면접후기 자료집 문항 검색">
   <title>경기도교육청 면접 후기 자료집</title>
@@ -264,6 +264,19 @@ body[data-access="locked"] > #about-archive{display:none}
 .archive-attribution p{margin:5px 0}
 .archive-attribution a{display:inline-block;margin-top:4px;font-weight:720}
 @media(max-width:650px){#about-archive{grid-template-columns:1fr;gap:8px}.archive-attribution{padding:13px 15px}}
+mark{background:#ffed9c;color:inherit;border-radius:2px}
+.study-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0}
+.study-tools p{flex-basis:100%;margin:0;color:var(--muted);font-size:.9rem}
+.question-choice{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin-right:8px;font-size:.85rem}
+.question-choice input{width:19px;height:19px;accent-color:var(--accent)}
+.question-list li{overflow-wrap:anywhere}
+#study-dialog{width:min(760px,calc(100% - 24px));max-height:85dvh;overflow:auto;border:1px solid var(--line);border-radius:14px;padding:20px}
+#study-dialog::backdrop{background:#10213a99}
+#study-content li{padding:12px 0;border-bottom:1px solid var(--line);break-inside:avoid}
+#study-content small{display:block;color:var(--muted);margin-top:6px}
+#study-content p{white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:650px){button,select,.search-scope label,summary{min-height:44px}.study-tools button{flex:1 1 auto}.filters select{font-size:16px}.question-choice{display:flex}}
+@media print{body>*{display:none!important}body>#study-dialog[open]{display:block!important;position:static;width:auto;max-width:none;height:auto;max-height:none;overflow:visible;border:0;padding:0;color:#000;background:#fff}#study-dialog::backdrop,#study-dialog .study-tools{display:none}#study-content small{color:#333}#study-content li{break-inside:avoid}#study-content{padding-left:24px}@page{margin:18mm}}
 </style>
   
 </head>
@@ -327,7 +340,9 @@ body[data-access="locked"] > #about-archive{display:none}
           <label>대학<select id="university"><option value="">전체 대학</option></select></label>
           <label>모집단위<select id="department"><option value="">전체 모집단위</option></select></label>
           <label>전형<select id="track"><option value="">전체 전형</option></select></label>
+          <label>유사 학과<select id="department-group"><option value="">통합 검색 안 함</option><option value="computing">컴퓨터·소프트웨어·인공지능</option><option value="health">간호·보건</option><option value="business">경영·경제·회계</option><option value="education">교육·사범</option><option value="bio">생명·바이오</option><option value="electronics">전자·전기·반도체</option></select></label>
           <button type="reset" class="text-button reset">초기화</button>
+          <button type="button" id="share-search" class="outline">검색 링크 복사</button>
         </div>
         <div class="search-scope" role="group" aria-label="검색 범위">
           <input type="radio" name="scope" id="all-cases" checked><label for="all-cases">전체 후기</label>
@@ -372,15 +387,28 @@ body[data-access="locked"] > #about-archive{display:none}
       </div>
       <p id="notice" class="notice" role="status">자료를 불러오는 중입니다.</p>
       <p id="coverage" class="coverage" hidden></p>
+      <div class="study-tools" aria-label="선택 문항 도구">
+        <strong id="selected-count" role="status">선택 0문항</strong>
+        <button type="button" id="copy-selected" class="outline" disabled>선택 복사</button>
+        <button type="button" id="print-selected" class="outline" disabled>인쇄용 보기</button>
+        <button type="button" id="practice-selected" class="outline" disabled>모의면접</button>
+        <button type="button" id="clear-selected" class="text-button" disabled>선택 해제</button>
+        <p>문항 옆 ‘선택’으로 모아 보세요. 선택 문항과 담은 후기는 이 브라우저에만 저장됩니다.</p>
+      </div>
       <div id="results" class="results"></div>
       <div class="pagination" id="pagination" hidden>
         <button type="button" id="prev" class="outline">이전</button>
         <span id="page-label"></span>
         <button type="button" id="next" class="outline">다음</button>
       </div>
-      <p id="feedback" class="sr-only" role="status" aria-live="polite"></p>
+      <p id="feedback" role="status" aria-live="polite"></p>
     </section>
   </main>
+  <dialog id="study-dialog" aria-labelledby="study-title">
+    <h2 id="study-title">선택 문항</h2>
+    <div class="study-tools"><button id="study-close" class="outline" type="button" autofocus>닫기</button><button id="study-print" class="primary" type="button">인쇄 / PDF 저장</button><button id="study-next" class="primary" type="button" hidden>다음 문항</button></div>
+    <p id="study-status" role="status"></p><ol id="study-content"></ol>
+  </dialog>
   <dialog id="pdf-dialog" aria-labelledby="pdf-title">
     <div class="pdf-heading">
       <h2 id="pdf-title">원본 면접후기</h2>
@@ -629,9 +657,53 @@ const termAliases = new Map([
   ["학생부", "생기부"], ["생기부", "학생부"],
   ["지원동기", "지원이유"], ["지원이유", "지원동기"],
 ]);
+const departmentGroups = {
+  computing: /컴퓨터|소프트웨어|인공지능|데이터사이언스|AI/i,
+  health: /간호|보건|물리치료|작업치료|임상병리|방사선|치위생/,
+  business: /경영|경제|회계|금융|무역/,
+  education: /교육|사범/,
+  bio: /생명|바이오|생물/,
+  electronics: /전자|전기|반도체/,
+};
+
+// Map normalized characters back to the original text; never insert source HTML.
+function highlightText(node, text, terms) {
+  const needles = terms.flat().filter(Boolean);
+  const plain = normalize(text);
+  if (!needles.some(term => plain.includes(term))) { node.textContent = text; return; }
+  const ranges = [], positions = [];
+  let normalized = "", offset = 0;
+  for (const char of text) {
+    const part = normalize(char);
+    for (let i = 0; i < part.length; i++) positions.push([offset, offset + char.length]);
+    normalized += part; offset += char.length;
+  }
+  for (const term of needles) {
+    if (!term) continue;
+    let start = normalized.indexOf(term);
+    while (start !== -1) {
+      ranges.push([positions[start][0], positions[start + term.length - 1][1]]);
+      start = normalized.indexOf(term, start + term.length);
+    }
+  }
+  ranges.sort((a,b) => a[0] - b[0]);
+  const merged = [];
+  for (const range of ranges) {
+    const last = merged.at(-1);
+    if (last && range[0] <= last[1]) last[1] = Math.max(last[1],range[1]);
+    else merged.push([...range]);
+  }
+  node.replaceChildren(); offset = 0;
+  for (const [start,end] of merged) {
+    node.append(document.createTextNode(text.slice(offset,start)));
+    const mark = document.createElement("mark"); mark.textContent = text.slice(start,end);
+    node.append(mark); offset = end;
+  }
+  node.append(document.createTextNode(text.slice(offset)));
+}
 
 function normalize(value) {
-  return String(value ?? "").normalize("NFKC").toLocaleLowerCase("ko")
+  return String(value ?? "").normalize("NFKC").toLowerCase()
     .replace(/[^\p{L}\p{N}]/gu, "");
 }
 
@@ -739,8 +811,11 @@ function rankMatches(record, terms) {
 
 function selectRecords(records, filters, terms) {
   const matches = [];
+  const activeFilters = Object.entries(filters).filter(([,value]) => value);
+  if (!terms.length) return activeFilters.length ? records.filter(record =>
+    activeFilters.every(([field,value]) => String(record[field]) === value)) : records;
   for (const record of records) {
-    if (Object.entries(filters).some(([field,value]) => value && String(record[field]) !== value)) continue;
+    if (activeFilters.some(([field,value]) => String(record[field]) !== value)) continue;
     const score = rankMatches(record, terms);
     if (score >= 0) matches.push({record,score});
   }
@@ -821,6 +896,104 @@ function initArchive() {
   }
 
   let savedKeys = readSaved();
+  const selectionKey = "interview-search.questions.v1";
+  let selectedQuestions = new Map();
+  try {
+    const items = JSON.parse(localStorage.getItem(selectionKey));
+    if (Array.isArray(items)) for (const item of items.slice(0,1000)) {
+      if (item && ["key","text","source","title","quality"].every(k => typeof item[k] === "string") &&
+          Number.isInteger(item.page) && [2024,2025,2026].includes(item.year)) selectedQuestions.set(item.key,item);
+    }
+  } catch {}
+  let pendingSearch = location.hash.startsWith("#search=") ? new URLSearchParams(location.hash.slice(8)) : null;
+  let restoringSearch = false;
+  let studyItems = [], studyIndex = 0;
+
+  function searchParams() {
+    const params = new URLSearchParams();
+    if (query.value.trim()) params.set("q",query.value.trim());
+    for (const field of fields) if (byId(field).value) params.set(field,byId(field).value);
+    if (byId("department-group").value) params.set("group",byId("department-group").value);
+    if (verifiedOnly.checked) params.set("scope","text");
+    if (page) params.set("page",String(page+1));
+    return params;
+  }
+  function syncSearch() {
+    if (restoringSearch || pendingSearch || showSaved || !data.records.length) return;
+    const hash = "#search=" + searchParams().toString();
+    if (location.hash !== hash) history.replaceState(null,"",location.pathname+location.search+hash);
+  }
+  function restoreSearch(params) {
+    restoringSearch = true;
+    query.value = (params.get("q") || "").slice(0,500);
+    verifiedOnly.checked = params.get("scope") === "text";
+    byId("all-cases").checked = !verifiedOnly.checked;
+    byId("department-group").value = Object.hasOwn(departmentGroups,params.get("group")) ? params.get("group") : "";
+    refreshFilters(Object.fromEntries(fields.map(field => [field,params.get(field) || ""])));
+    page = Math.max(0,Math.min(100000,(Number.parseInt(params.get("page"),10)||1)-1));
+    showSaved = false; restoringSearch = false;
+  }
+  window.addEventListener("hashchange",() => {
+    if (!location.hash.startsWith("#search=")) return;
+    pendingSearch = null;
+    restoreSearch(new URLSearchParams(location.hash.slice(8))); render();
+  });
+  byId("share-search").addEventListener("click",async () => {
+    const url = new URL(location.href); url.hash = "search=" + searchParams().toString();
+    await copy(url.href);
+    byId("feedback").textContent += " 개인 파일과 선택 문항은 링크에 포함되지 않습니다.";
+  });
+  byId("department-group").addEventListener("change",() => {
+    byId("department").value = ""; byId("track").value = ""; page = 0; refreshFilters(); render();
+  });
+
+  function updateSelection(persist = false) {
+    byId("selected-count").textContent = `선택 ${selectedQuestions.size}문항`;
+    for (const id of ["copy-selected","print-selected","practice-selected","clear-selected"]) byId(id).disabled = !selectedQuestions.size;
+    if (persist) try { localStorage.setItem(selectionKey,JSON.stringify([...selectedQuestions.values()])); }
+    catch { byId("feedback").textContent = "브라우저에 저장하지 못했습니다. 이번 접속 중에는 선택을 유지합니다."; }
+    for (const input of document.querySelectorAll("input[data-question-key]")) input.checked = selectedQuestions.has(input.dataset.questionKey);
+  }
+  function questionChoice(record,text,sourcePage,quality) {
+    const key = JSON.stringify([savedRecordKey(record),sourcePage,text]);
+    const label = element("label","question-choice");
+    const input = element("input"); input.type = "checkbox"; input.dataset.questionKey = key;
+    input.checked = selectedQuestions.has(key); input.setAttribute("aria-label",`문항 선택: ${text}`);
+    input.addEventListener("change",() => {
+      if (input.checked) {
+        if (selectedQuestions.size >= 1000) { input.checked = false; byId("feedback").textContent = "최대 1,000문항까지 선택할 수 있습니다."; return; }
+        selectedQuestions.set(key,{key,text,page:sourcePage,year:record.year,source:record.source,quality,
+          title:[`${record.year}학년도`,record.university,record.department,record.track].filter(Boolean).join(" · ")});
+      } else selectedQuestions.delete(key);
+      updateSelection(true);
+    });
+    label.append(input,document.createTextNode("선택")); return label;
+  }
+  function selectionSource(item) { return `출처: ${item.source} · ${item.year === 2024 ? "후기" : "PDF"} ${item.page}${item.year === 2024 ? "번" : "쪽"} · ${item.quality}`; }
+  byId("copy-selected").addEventListener("click",() => copy([...selectedQuestions.values()].map((item,i) =>
+    `${i+1}. ${item.text}\n${item.title}\n${selectionSource(item)}`).join("\n\n")));
+  byId("clear-selected").addEventListener("click",() => { selectedQuestions.clear(); updateSelection(true); });
+  function showStudy(practice) {
+    studyItems = [...selectedQuestions.values()]; studyIndex = 0;
+    if (!studyItems.length) return;
+    if (practice) for (let i=studyItems.length-1;i>0;i--) { const j=Math.floor(Math.random()*(i+1)); [studyItems[i],studyItems[j]]=[studyItems[j],studyItems[i]]; }
+    byId("study-title").textContent = practice ? "모의면접" : "선택 문항 · 인쇄용 보기";
+    byId("study-print").hidden = practice; byId("study-next").hidden = !practice;
+    drawStudy(practice); byId("study-dialog").showModal();
+  }
+  function drawStudy(practice) {
+    const list=byId("study-content"); list.replaceChildren();
+    const items=practice ? [studyItems[studyIndex]] : studyItems;
+    for (const item of items) { const li=element("li"); li.append(element("p","",item.text),element("small","",item.title),element("small","",selectionSource(item))); list.append(li); }
+    byId("study-status").textContent = practice ? `${studyIndex+1} / ${studyItems.length} · 답변을 소리 내어 연습해 보세요.` : `${items.length}문항 · OCR 문항은 원본을 확인하세요.`;
+    byId("study-next").disabled = studyIndex+1 >= studyItems.length;
+  }
+  byId("print-selected").addEventListener("click",() => showStudy(false));
+  byId("practice-selected").addEventListener("click",() => showStudy(true));
+  byId("study-next").addEventListener("click",() => { studyIndex++; drawStudy(true); });
+  byId("study-close").addEventListener("click",() => byId("study-dialog").close());
+  byId("study-print").addEventListener("click",() => window.print());
+  updateSelection();
 
   function element(name, className, value) {
     const node = document.createElement(name);
@@ -834,14 +1007,18 @@ function initArchive() {
   }
 
   function searchableRecords() {
-    return verifiedOnly.checked ? data.records.filter(record => !record.ocr && record.questions.length > 0) : data.records;
+    const group = departmentGroups[byId("department-group").value];
+    const textOnly = verifiedOnly.checked;
+    if (!group && !textOnly) return data.records;
+    return data.records.filter(record => (!textOnly || (!record.ocr && record.questions.length > 0)) &&
+      (!group || group.test(record.department)));
   }
 
-  function refreshFilters() {
+  function refreshFilters(requested = null) {
     let options = searchableRecords();
     fields.forEach((field,index) => {
       const input = byId(field);
-      const selected = input.value;
+      const selected = requested?.[field] ?? input.value;
       const values = uniqueValues(options,field);
       input.replaceChildren(new Option(labels[index],""), ...values.map(value =>
         new Option(field === "year" ? `${value}학년도` : value,value)));
@@ -932,9 +1109,11 @@ function initArchive() {
       label.textContent = description;
       for (const [page, text] of items) {
         const item = document.createElement("li");
-        item.textContent = text;
+        const content = element("span");
+        highlightText(content,text,getQuery(query.value));
+        item.append(questionChoice(record,text,page,description),content);
         const pageIndex = pages.indexOf(page);
-        if (pages.length > 1 && pageIndex !== -1) {
+        if (record.year >= 2025 && pageIndex !== -1) {
           const jump = document.createElement("button");
           jump.type = "button";
           jump.className = "outline jump-to-page";
@@ -1262,12 +1441,12 @@ function initArchive() {
     active = null;
   });
 
-  return record => {
+  return (record, targetPage) => {
     const pages = [...new Set([record.casePage, record.page, ...(record.questionPages || []), ...record.originalPages])]
       .filter(page => page > 0 && (record.year === 2024 || page <= limits[record.year])).sort((a, b) => a - b);
     if (!pages.length) return;
-    const originalVisible = record.year >= 2025 && !record.questions.length && !record.hasOcrPreview;
-    active = {record, pages, index: 0, originalVisible};
+    const originalVisible = record.year >= 2025 && (Boolean(targetPage) || (!record.questions.length && !record.hasOcrPreview));
+    active = {record, pages, index: Math.max(0,pages.indexOf(targetPage)), originalVisible};
     void showQuestions(active);
     error = "";
     dialog.showModal();
@@ -1284,6 +1463,11 @@ function initArchive() {
     if (record.university) metadata.append(element("span","",record.university));
     heading.append(metadata,element("h3","",record.department || "면접 후기"));
     if (record.track) heading.append(element("p","track-line",record.track));
+    const universityTerms = [...terms];
+    const baseUniversity = record.university.replace(/\s*\([^)]*\)\s*$/u, "");
+    const aliases = (universityAliases.get(baseUniversity) || "").split(/\s+/u).map(normalize);
+    if (terms.some(group => group.some(term => aliases.includes(term)))) universityTerms.push([normalize(baseUniversity)]);
+    for (const node of heading.querySelectorAll("span,h3,p")) highlightText(node,node.textContent,universityTerms);
     const save = button("outline save", saved.has(record.id) ? "담았어요" : "담기", () => {
       const key = savedRecordKey(record);
       if (saved.has(record.id)) {
@@ -1318,13 +1502,15 @@ function initArchive() {
     head.append(heading,caseActions);
     const questions = element("ol","question-list");
     record.questions.forEach((question,index) => {
-      const line = element("li","",question);
+      const line = element("li");
+      const content = element("span"); highlightText(content,question,terms);
+      const sourcePage = record.questionPages?.[index] ?? record.page;
+      line.append(questionChoice(record,question,sourcePage,record.year === 2024 ? "한글 발췌" : record.ocr ? "OCR 초안" : "원본 대조"),content);
       if (terms.some(alternatives => alternatives.some(term => record.questionFields[index].includes(term)))) {
         line.dataset.match = "true";
       }
-      const sourcePage = record.questionPages?.[index];
-      if (sourcePage && sourcePage !== record.page) {
-        line.append(element("small","question-page",` PDF ${sourcePage.toLocaleString("ko-KR")}쪽`));
+      if (record.year >= 2025 && sourcePage) {
+        line.append(button("outline jump-to-page",`PDF ${sourcePage.toLocaleString("ko-KR")}쪽`,() => openOriginal(record,sourcePage)));
       }
       questions.append(line);
     });
@@ -1409,6 +1595,7 @@ function initArchive() {
     byId("page-label").textContent = `${page + 1} / ${pageCount}`;
     byId("prev").disabled = page === 0;
     byId("next").disabled = page + 1 >= pageCount;
+    syncSearch();
   }
 
   const contents = byId("contents");
@@ -1420,6 +1607,7 @@ function initArchive() {
     page = 0;
     clearTimeout(inputDelay);
     query.value = "";
+    byId("department-group").value = "";
     byId("year").value = String(year);
     byId("university").value = "";
     byId("department").value = "";
@@ -1482,7 +1670,7 @@ function initArchive() {
 
   contents.addEventListener("toggle",renderContents);
 
-  function loadData(raw,preserveSearch = false) {
+  function loadData(raw,preserveSearch = false,settleSearch = true) {
     const lastFilters = preserveSearch ? filters() : null;
     const lastQuery = preserveSearch ? query.value : "";
     const parsed = parseData(raw);
@@ -1497,14 +1685,10 @@ function initArchive() {
     for (const field of fields) byId(field).value = "";
     page = 0;
     loadStatus = "";
-    refreshFilters();
-    if (lastFilters) {
-      for (const field of fields) {
-        byId(field).value = lastFilters[field];
-        refreshFilters();
-      }
-    }
+    refreshFilters(lastFilters);
     updateSavedCount();
+    if (pendingSearch) restoreSearch(pendingSearch);
+    if (settleSearch) pendingSearch = null;
     render();
   }
 
@@ -1516,17 +1700,21 @@ function initArchive() {
 
   form.addEventListener("submit",event => {
     event.preventDefault();
+    pendingSearch = null;
     clearTimeout(inputDelay);
     page = 0;
     render();
   });
   let inputDelay;
+  form.addEventListener("change",() => { pendingSearch = null; });
   query.addEventListener("input",event => {
     if (event.isComposing) return;
+    pendingSearch = null;
     clearTimeout(inputDelay);
     inputDelay = setTimeout(() => { page = 0; render(); },130);
   });
   form.addEventListener("reset",() => {
+    pendingSearch = null;
     clearTimeout(inputDelay);
     setTimeout(() => {
       page = 0;
@@ -1576,7 +1764,7 @@ function initArchive() {
       localStorage.setItem(storageKey,JSON.stringify([...savedKeys]));
     } catch {}
     if (window.interviewData) {
-      loadData(window.interviewData);
+      loadData(window.interviewData,false,false);
       if (window.interviewData.catalogVersion && location.protocol !== "file:") loadCatalog(window.interviewData.catalogVersion);
     } else {
       loadData({records:[]});
@@ -1639,16 +1827,23 @@ function initArchive() {
     const revision = importRevision;
     try {
       if (!/^[a-z0-9-]+$/.test(version)) throw new Error("자료 버전 오류");
-      const response = await fetch("./catalog-" + version + ".json.gz");
-      if (!response.ok || !response.body) throw new Error("자료 불러오기 실패");
-      const raw = await new Response(response.body.pipeThrough(new DecompressionStream("gzip"))).json();
+      const readCatalog = async name => {
+        const response = await fetch("./catalog-" + name + ".json.gz");
+        if (!response.ok || !response.body) throw new Error("자료 불러오기 실패");
+        return new Response(response.body.pipeThrough(new DecompressionStream("gzip"))).json();
+      };
+      // Settle both requests so an optional year's failure cannot reject unhandled.
+      const [main, early] = await Promise.allSettled([
+        readCatalog(version), readCatalog("2024-v1"),
+      ]);
+      if (main.status !== "fulfilled") throw main.reason;
+      const raw = main.value;
       if (!Array.isArray(raw.records) || raw.records.length !== 8562) throw new Error("자료 건수 불일치");
 
       if (revision !== importRevision) return;
       try {
-        const early = await fetch("./catalog-2024-v1.json.gz");
-        if (!early.ok || !early.body) throw new Error("2024학년도 자료 불러오기 실패");
-        const extracted = await new Response(early.body.pipeThrough(new DecompressionStream("gzip"))).json();
+        if (early.status !== "fulfilled") throw early.reason;
+        const extracted = early.value;
         if (!Array.isArray(extracted.records) || !extracted.records.length ||
           extracted.records.some(record => record.year !== 2024)) throw new Error("2024학년도 자료 형식 오류");
         if (revision === importRevision) loadData({...raw, records:[...raw.records, ...extracted.records]},true);
@@ -1690,7 +1885,7 @@ function initArchive() {
     // Use the manually imported dataset for this browser.
   } else if (window.interviewData) {
     try {
-      loadData(window.interviewData);
+      loadData(window.interviewData,false,false);
       if (window.interviewData.catalogVersion && location.protocol !== "file:") loadCatalog(window.interviewData.catalogVersion);
     } catch (error) { loadStatus = error.message; render(); }
   } else if (location.protocol !== "file:") {
