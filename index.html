@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="interview-build" content="2024-2026-public-drive-v15">
+  <meta name="interview-build" content="2024-2026-public-drive-v16">
   <meta name="theme-color" content="#112748">
   <meta name="description" content="경기도교육청 대입 면접후기 자료집 문항 검색">
   <title>경기도교육청 면접 후기 자료집</title>
@@ -1054,6 +1054,32 @@ function initArchive() {
     return control;
   }
 
+  const questionPreviews = new Map();
+  async function loadQuestionPreview(record) {
+    const range = `${record.year}-${Math.floor((record.page - 1) / 640)}`;
+    if (!questionPreviews.has(range)) {
+      questionPreviews.set(range, (async () => {
+        const response = await fetch(`./question-preview-v1-${range}.json.gz`);
+        if (!response.ok || !response.body) throw new Error("문항 파일을 불러오지 못했습니다.");
+        return new Response(response.body.pipeThrough(new DecompressionStream("gzip"))).json();
+      })().catch(error => {
+        questionPreviews.delete(range);
+        throw error;
+      }));
+    }
+    const group = await questionPreviews.get(range);
+    return Object.hasOwn(group, record.id) ? group[record.id] : [];
+  }
+
+  const previewLoaders = new WeakMap();
+  const previewObserver = new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      previewObserver.unobserve(entry.target);
+      if (entry.target.isConnected) void previewLoaders.get(entry.target)();
+    }
+  }, {rootMargin:"160px 0px"});
+
   const openOriginal = (function createPdfViewer(byId) {
   const dialog = byId("pdf-dialog");
   const picker = byId("pdf-file");
@@ -1097,7 +1123,6 @@ function initArchive() {
   };
 });
   const driveSources = new Map();
-  const questionPreviews = new Map();
 
   async function showQuestions(state) {
     const {record, pages} = state;
@@ -1144,21 +1169,9 @@ function initArchive() {
       return;
     }
     label.textContent = "문항을 불러오는 중입니다.";
-    const range = `${record.year}-${Math.floor((record.page - 1) / 640)}`;
-    if (!questionPreviews.has(range)) {
-      questionPreviews.set(range, (async () => {
-        const response = await fetch(`./question-preview-v1-${range}.json.gz`);
-        if (!response.ok || !response.body) throw new Error("문항 파일을 불러오지 못했습니다.");
-        return new Response(response.body.pipeThrough(new DecompressionStream("gzip"))).json();
-      })().catch(error => {
-        questionPreviews.delete(range);
-        throw error;
-      }));
-    }
     try {
-      const group = await questionPreviews.get(range);
+      const items = await loadQuestionPreview(record);
       if (active !== state) return;
-      const items = Object.hasOwn(group, record.id) ? group[record.id] : [];
       show(items, items.length ? "OCR 미리보기 · 일부 문항만 표시됩니다. 원본에서 문구를 확인하세요."
         : "표시할 문항 텍스트가 없습니다. 원본 PDF에서 후기 내용을 확인할 수 있습니다.");
     } catch {
@@ -1501,19 +1514,20 @@ function initArchive() {
     caseActions.append(save);
     head.append(heading,caseActions);
     const questions = element("ol","question-list");
-    record.questions.forEach((question,index) => {
+    function appendQuestion(question,sourcePage,quality) {
       const line = element("li");
       const content = element("span"); highlightText(content,question,terms);
-      const sourcePage = record.questionPages?.[index] ?? record.page;
-      line.append(questionChoice(record,question,sourcePage,record.year === 2024 ? "한글 발췌" : record.ocr ? "OCR 초안" : "원본 대조"),content);
-      if (terms.some(alternatives => alternatives.some(term => record.questionFields[index].includes(term)))) {
+      line.append(questionChoice(record,question,sourcePage,quality),content);
+      if (content.querySelector("mark")) {
         line.dataset.match = "true";
       }
       if (record.year >= 2025 && sourcePage) {
         line.append(button("outline jump-to-page",`PDF ${sourcePage.toLocaleString("ko-KR")}쪽`,() => openOriginal(record,sourcePage)));
       }
       questions.append(line);
-    });
+    }
+    const quality = record.year === 2024 ? "한글 발췌" : record.ocr ? "OCR 초안" : "원본 대조";
+    record.questions.forEach((question,index) => appendQuestion(question,record.questionPages?.[index] ?? record.page,quality));
     const actions = element("div","card-actions");
     const copyButton = button("outline copy","문항 복사",async () => {
       copyButton.textContent = await copy(formatRecord(record)) ? "복사 완료" : "복사 실패";
@@ -1523,13 +1537,33 @@ function initArchive() {
     actions.append(element("span","card-source",sourceLabel));
     if (record.questions.length) actions.append(copyButton);
     const transcript = element("details","case-questions");
-    transcript.open = showSaved || terms.some(alternatives =>
-      record.questionFields.some(text => alternatives.some(term => text.includes(term))));
+    transcript.open = true;
     card.append(head);
     if (record.questions.length) {
       const label = record.year === 2024 ? "문항 발췌 보기" : record.ocr ? "OCR 문항 보기" : "원본 대조 문항 보기";
       transcript.append(element("summary","",label + " · " + record.questions.length + "개"),questions);
       card.append(transcript);
+    } else if (record.hasOcrPreview) {
+      const summary = element("summary","","OCR 미리보기");
+      const status = element("p","card-source","문항을 불러오는 중입니다.");
+      transcript.append(summary,status,questions);
+      card.append(transcript);
+      async function loadPreview() {
+        status.textContent = "문항을 불러오는 중입니다.";
+        try {
+          const items = await loadQuestionPreview(record);
+          if (!card.isConnected) return;
+          summary.textContent = `OCR 미리보기 · ${items.length}개`;
+          status.textContent = items.length ? "일부 문항입니다. 정확한 문구는 원본에서 확인하세요." : "표시할 문항 텍스트가 없습니다. 원본을 확인하세요.";
+          for (const [sourcePage,question] of items) appendQuestion(question,sourcePage,"OCR 미리보기");
+        } catch {
+          if (!card.isConnected) return;
+          status.textContent = "문항을 불러오지 못했습니다. ";
+          status.append(button("outline","다시 시도",loadPreview));
+        }
+      }
+      previewLoaders.set(card,loadPreview);
+      previewObserver.observe(card);
     }
     card.append(actions);
     return card;
@@ -1584,6 +1618,7 @@ function initArchive() {
     coverage.textContent = data.coverage.map(({year, checkedPages, totalPages, mode}) =>
       `${year}학년도 PDF ${checkedPages.toLocaleString("ko-KR")} / ${totalPages.toLocaleString("ko-KR")}쪽 ${mode === "ocr" ? "OCR 처리" : "수록"}`).join(" · ");
     const visible = matches.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+    previewObserver.disconnect();
     results.replaceChildren(...visible.map(record => makeCard(record,terms)));
     if (!visible.length) {
       const empty = showSaved ? "검색 결과에서 연습할 문항이 있는 사례를 담아 보세요."
